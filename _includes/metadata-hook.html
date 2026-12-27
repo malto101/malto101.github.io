@@ -1,0 +1,19 @@
+{%- comment -%}
+  Chirpy calls this from <head>. Loads the shared widget kit on pages that opt in:
+    widgets: true             -> core CSS/JS only (static diagrams, timeline widget, highlights)
+    widgets: [hexagon, ...]   -> core + assets/js/widgets/<name>.js (+ assets/css/widgets/<name>.css if it exists)
+{%- endcomment -%}
+{%- if page.widgets -%}
+<link rel="stylesheet" href="{{ '/assets/css/widgets.css' | relative_url }}">
+<script src="{{ '/assets/js/widgets/core.js' | relative_url }}" defer></script>
+{%- if page.widgets.first -%}
+{%- for m in page.widgets -%}
+{%- assign css = '/assets/css/widgets/' | append: m | append: '.css' -%}
+{%- assign has_css = site.static_files | where: 'path', css | size -%}
+{%- if has_css > 0 %}
+<link rel="stylesheet" href="{{ css | relative_url }}">
+{%- endif %}
+<script src="{{ '/assets/js/widgets/' | append: m | append: '.js' | relative_url }}" defer></script>
+{%- endfor -%}
+{%- endif -%}
+{%- endif -%}

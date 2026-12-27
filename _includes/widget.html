@@ -1,0 +1,19 @@
+{%- comment -%}
+  One interactive widget, framed the same way everywhere.
+    include widget.html name="hexagon-packet" fallback="Interactive packet stepper"
+    include widget.html name="timeline" data="hvm-syscall" caption="A syscall under HVM"
+  params:
+    name      registered widget name (Widgets.register in assets/js/widgets/*.js)
+    data      optional key into _data/widgets/<data>.yml, passed to the widget as JSON config
+    json      optional inline JSON string (e.g. from a Liquid capture), used if no data
+    fallback  text shown without JavaScript (" (needs JavaScript)." is appended)
+    caption   optional caption under the frame
+{%- endcomment -%}
+{%- assign fallback = include.fallback | default: 'Interactive diagram' -%}
+{%- if include.caption %}<figure class="w-figure">{% endif -%}
+<div class="w-widget" data-widget="{{ include.name }}"><p class="w-noscript">{{ fallback }} (needs JavaScript).</p>
+{%- if include.data %}<script type="application/json">{{ site.data.widgets[include.data] | jsonify }}</script>
+{%- elsif include.json %}<script type="application/json">{{ include.json | strip }}</script>
+{%- endif -%}
+</div>
+{%- if include.caption %}<figcaption class="w-caption">{{ include.caption | markdownify | remove: '<p>' | remove: '</p>' | strip }}</figcaption></figure>{% endif %}

@@ -7,6 +7,7 @@ categories: [Zephyr]            # one main category, optionally a sub: [Hexagon,
 tags: [zephyr, hexagon]         # lowercase
 description: One-sentence summary shown in listings and link previews.
 # mermaid: true                 # enable for ```mermaid diagrams
+# widgets: true                 # shared widget kit (timeline, highlights); or [hexagon, ...] for topic modules
 # math: true                    # enable for $$ LaTeX $$
 # pin: true                     # pin to top of the home page
 ---
@@ -33,6 +34,10 @@ The surprises, the gotchas, the debugging trail.
 
 > Something worth calling out.
 {: .prompt-tip }
+
+<!-- interactive / diagram (needs `widgets:` above; see README "Widgets"):
+{% raw %}{% include widget.html name="timeline" data="my-sequence" caption="What happens, step by step" %}{% endraw %}
+-->
 
 ## Takeaways
 

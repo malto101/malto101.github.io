@@ -1,0 +1,65 @@
+# HVM event walk-through: a user-mode trap0 and the vmrte back.
+# Rendered by the generic `timeline` widget (assets/js/widgets/core.js).
+# Values are strings so YAML doesn't turn 0x... into decimal.
+interval: 1800
+kvMin: 15rem
+lanes:
+  - { id: user,  label: "User" }
+  - { id: guest, label: "Guest (OS kernel)" }
+  - { id: mon,   label: "VMM (monitor)" }
+steps:
+  - lane: user
+    tag: "trap0(#1)"
+    text: "A user program makes a system call. GOSP is holding the guest kernel's stack pointer."
+    state: { Mode: User, IE: "1", PC: "0x00020040", R29: "0x7ffff000", GOSP: "0xc0ff8000", GELR: "-", GSR: "-" }
+
+  - lane: mon
+    tag: "(hardware exception)"
+    text: >-
+      trap0 is an exception. The real hardware hands it to the monitor, which owns the
+      real EVB, ELR and SSR. The guest never sees those registers.
+    state: { Mode: User, IE: "1", PC: "VMM vector", R29: "0x7ffff000", GOSP: "0xc0ff8000", GELR: "-", GSR: "-" }
+    changed: [PC]
+
+  - lane: mon
+    tag: "build event record"
+    text: >-
+      The VMM writes the event record: GELR = the packet after the trap, GSR = {UM=1, IE=1,
+      cause=1 (the trap number)}. It swaps R29 and GOSP, turns virtual interrupts off and
+      switches the vCPU to guest mode.
+    state: { Mode: Guest, IE: "0", PC: "VMM vector", R29: "0xc0ff8000", GOSP: "0x7ffff000", GELR: "0x00020044", GSR: "0xc0000001  (UM=1 IE=1 cause=1)" }
+    changed: [Mode, IE, R29, GOSP, GELR, GSR]
+
+  - lane: guest
+    tag: "jump _K_enter_trap0"
+    text: "The guest resumes at GEVB + 5 * 4 (event 5 is Trap0). R29 is already the kernel stack."
+    state: { Mode: Guest, IE: "0", PC: "0xc0001014", R29: "0xc0ff8000", GOSP: "0x7ffff000", GELR: "0x00020044", GSR: "0xc0000001  (UM=1 IE=1 cause=1)" }
+    changed: [PC]
+
+  - lane: guest
+    tag: "R1:0 = G1:0; R3:2 = G3:2"
+    text: >-
+      The handler copies the event record out of G0-G3 into its pt_regs and runs the
+      system call. (Before V4 this was trap1(#22), vmgetregs.)
+    state: { Mode: Guest, IE: "0", PC: "handler", R29: "0xc0ff7f00", GOSP: "0x7ffff000", GELR: "0x00020044", GSR: "0xc0000001  (UM=1 IE=1 cause=1)" }
+    changed: [PC, R29]
+
+  - lane: guest
+    tag: "trap1(#1)  /* vmrte */"
+    text: "The handler puts the event record back (G1:0 = R1:0, G3:2 = R3:2) and returns with vmrte."
+    state: { Mode: Guest, IE: "0", PC: "handler exit", R29: "0xc0ff8000", GOSP: "0x7ffff000", GELR: "0x00020044", GSR: "0xc0000001  (UM=1 IE=1 cause=1)" }
+    changed: [PC, R29]
+
+  - lane: mon
+    tag: "vmrte"
+    text: >-
+      GSR.UM = 1, so the VMM swaps R29 and GOSP back and drops to user mode.
+      IE comes back from GSR.IE and PC from GELR.
+    state: { Mode: User, IE: "1", PC: "0x00020044", R29: "0x7ffff000", GOSP: "0xc0ff8000", GELR: "0x00020044", GSR: "0xc0000001  (UM=1 IE=1 cause=1)" }
+    changed: [Mode, IE, PC, R29, GOSP]
+
+  - lane: user
+    tag: "(next packet)"
+    text: "The user program carries on at the packet after its trap0, with its own stack."
+    state: { Mode: User, IE: "1", PC: "0x00020044", R29: "0x7ffff000", GOSP: "0xc0ff8000", GELR: "0x00020044", GSR: "0xc0000001  (UM=1 IE=1 cause=1)" }
+    changed: []
