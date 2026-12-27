@@ -8,9 +8,8 @@ description: >-
   hardware loops) and of the Hexagon Virtual Machine, the trap1 interface that guest
   operating systems run on top of.
 mermaid: true
+widgets: [hexagon]
 ---
-
-{% include hexagon/widgets.html %}
 
 ## TL;DR
 
@@ -67,7 +66,7 @@ they all write back in parallel. The fun consequence: `{ r2 = r3; r3 = r2 }` is 
 No temp reg needed. Step through it below, then flip to the two cases where a packet
 breaks the parallel rule *on purpose*.
 
-<div class="hx-widget" data-hx="packet"><p class="hx-noscript">Interactive packet stepper (needs JavaScript).</p></div>
+{% include widget.html name="hexagon-packet" fallback="Interactive packet stepper" %}
 
 `.new` is the big exception. A **dot-new predicate** (`if (p0.new)`) uses a predicate
 made *in the same packet*, and a **new-value store** (`memw(r6) = r7.new`) stores a
@@ -82,7 +81,7 @@ Four is a hard ceiling, but it's not the only one. Every instruction also needs 
 **slot** its class is allowed to use (table's in the next section), so you can blow up
 a packet with *fewer* than four instructions too. Here's the assembler's POV:
 
-<div class="hx-widget" data-hx="slots"><p class="hx-noscript">Interactive slot packer (needs JavaScript).</p></div>
+{% include widget.html name="hexagon-slots" fallback="Interactive slot packer" %}
 
 All the errors in there are real `llvm-mc` output, not me making stuff up. Five ALU ops
 gets you `out of slots`. Three loads gets you `slot error`, b/c there are only two
@@ -274,7 +273,7 @@ an event from user mode the VMM **swaps `R29` and `GOSP`**, so the handler start
 kernel stack with the user SP parked safely in `GOSP`, and `vmrte` swaps them back.
 Here's a syscall, step by step:
 
-<div class="hx-widget" data-hx="event"><p class="hx-noscript">Interactive event stepper (needs JavaScript).</p></div>
+{% include widget.html name="timeline" data="hvm-syscall" fallback="Interactive event stepper" %}
 
 Linux's vector table in `arch/hexagon/kernel/vm_vectors.S` is literally that table,
 4 bytes per entry:

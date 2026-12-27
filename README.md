@@ -17,6 +17,44 @@ GitHub Actions (`.github/workflows/pages-deploy.yml`) on every push to `main`.
 
 Unfinished posts can live in `_drafts/` (not published).
 
+## Widgets and diagrams
+
+One shared kit so every animation, diagram and annotated table looks the same.
+
+| Piece | Where |
+|---|---|
+| Design tokens + components (`w-*` classes, `is-*` states) | `assets/css/widgets.css` |
+| Helpers, `stepper`, `tabs`, `kv`, registry, generic `timeline` widget | `assets/js/widgets/core.js` |
+| Topic widgets (code-heavy, one file per topic) | `assets/js/widgets/<topic>.js` (+ optional `assets/css/widgets/<topic>.css`) |
+| Data-driven widget configs | `_data/widgets/<name>.yml` |
+| Loader (reads front matter) | `_includes/metadata-hook.html` |
+| Frame + no-JS fallback + caption | `_includes/widget.html` |
+| Live reference of every component | `_drafts/widget-gallery.md` (preview with `--drafts`) |
+
+In a post:
+
+```liquid
+---
+widgets: true            # core only; or [hexagon] to also load assets/js/widgets/hexagon.js
+---
+{% include widget.html name="timeline" data="hvm-syscall" caption="A syscall under HVM" %}
+{% include widget.html name="hexagon-packet" fallback="Interactive packet stepper" %}
+```
+
+- **Sequence / "what happens step by step"** diagrams need no JS: write a
+  `_data/widgets/<name>.yml` with `lanes` and `steps` (see `hvm-syscall.yml`) and use
+  `name="timeline"`. For a one-off, `{% capture cfg %}{...json...}{% endcapture %}` and
+  pass `json=cfg`.
+- **New interactive widget:** in `assets/js/widgets/<topic>.js`,
+  `Widgets.register('<topic>-<thing>', function (root, cfg, W) { ... })`. Build it from
+  `W.h`, `W.tabs`, `W.stepper({ last, render, back, reset })` and `W.kv`, write
+  `render(i)` as a pure function of the step index, and use only `w-*` classes. Add it
+  to the gallery.
+- **Static diagrams:** prefer Mermaid (`mermaid: true`). For bit fields and legends use
+  `w-hl w-hl-{blue,green,amber,purple,red}` inside a `w-table-wrap` / `table.w-compact`.
+- Colours: blue = active/source, green = ok/written, amber = changed/warning,
+  red = error, purple = extra category. Use the `--w-*` variables, not raw hex.
+
 ## Local preview
 
 With Ruby + Bundler:
