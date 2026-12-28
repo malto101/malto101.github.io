@@ -222,6 +222,7 @@ exclude:
   - tools
   - README.md
   - TODO.md
+  - CLAUDE.md
   - LICENSE
   - purgecss.js
   - "*.config.js"

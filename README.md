@@ -17,6 +17,8 @@ GitHub Actions (`.github/workflows/pages-deploy.yml`) on every push to `main`.
 
 Unfinished posts can live in `_drafts/` (not published).
 Post ideas are tracked in `TODO.md` (excluded from the build).
+Check text with `tools/voice-lint.py` and enable the commit-msg hook with
+`git config core.hooksPath .githooks`.
 
 ## Widgets and diagrams
 
