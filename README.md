@@ -16,6 +16,7 @@ GitHub Actions (`.github/workflows/pages-deploy.yml`) on every push to `main`.
 4. Push to `main` and the site rebuilds in a minute or two.
 
 Unfinished posts can live in `_drafts/` (not published).
+Post ideas are tracked in `TODO.md` (excluded from the build).
 
 ## Widgets and diagrams
 
@@ -24,7 +25,7 @@ One shared kit so every animation, diagram and annotated table looks the same.
 | Piece | Where |
 |---|---|
 | Design tokens + components (`w-*` classes, `is-*` states) | `assets/css/widgets.css` |
-| Helpers, `stepper`, `tabs`, `kv`, registry, generic `timeline` widget | `assets/js/widgets/core.js` |
+| Helpers, `stepper`, `tabs`, `kv`, `listing`, registry, generic `timeline` widget | `assets/js/widgets/core.js` |
 | Topic widgets (code-heavy, one file per topic) | `assets/js/widgets/<topic>.js` (+ optional `assets/css/widgets/<topic>.css`) |
 | Data-driven widget configs | `_data/widgets/<name>.yml` |
 | Loader (reads front matter) | `_includes/metadata-hook.html` |
@@ -47,13 +48,35 @@ widgets: true            # core only; or [hexagon] to also load assets/js/widget
   pass `json=cfg`.
 - **New interactive widget:** in `assets/js/widgets/<topic>.js`,
   `Widgets.register('<topic>-<thing>', function (root, cfg, W) { ... })`. Build it from
-  `W.h`, `W.tabs`, `W.stepper({ last, render, back, reset })` and `W.kv`, write
+  `W.h`, `W.tabs`, `W.stepper({ last, render, back, reset })`, `W.kv` and `W.listing`
+  (code rows with `is-now`/`is-next`), write
   `render(i)` as a pure function of the step index, and use only `w-*` classes. Add it
   to the gallery.
 - **Static diagrams:** prefer Mermaid (`mermaid: true`). For bit fields and legends use
   `w-hl w-hl-{blue,green,amber,purple,red}` inside a `w-table-wrap` / `table.w-compact`.
 - Colours: blue = active/source, green = ok/written, amber = changed/warning,
   red = error, purple = extra category. Use the `--w-*` variables, not raw hex.
+
+## Hover glossary
+
+Every post gets a hover glossary (`assets/js/glossary.js` + `assets/css/glossary.css`,
+wired up in `_includes/metadata-hook.html`). Terms live in `_data/glossary.yml`:
+
+```yaml
+vliw:
+  term: VLIW
+  expand: very long instruction word        # optional, shown greyed out
+  match: [VLIW]                             # optional, exact case-sensitive spellings
+  short: "One or two sentences, in the blog's voice."
+  link: https://en.wikipedia.org/wiki/Very_long_instruction_word   # optional
+```
+
+- Only the first occurrence of each entry on a page is marked. Prose matches, and so
+  does an inline `code` span whose whole text is one of the spellings (`` `LC0` ``).
+- Headings, links, fenced code and widgets are skipped.
+- Internal links (`/posts/...#anchor`) are fine, and they're dropped on their own page.
+- Quote `short:` values, since YAML chokes on `: ` inside them.
+- Opt a post out with `glossary: false`.
 
 ## Local preview
 

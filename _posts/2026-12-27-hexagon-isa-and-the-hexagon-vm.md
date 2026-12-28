@@ -173,6 +173,8 @@ the count and jumps back. No branch instruction, no penalty. You get two of them
 (`loop0` inner, `loop1` outer), and they can both end on the same packet
 (`:endloop0:endloop1`). For DSP inner loops this + software pipelining is a big chunk
 of where the perf comes from.
+More in [Hexagon hardware loops]({% post_url 2026-12-28-hexagon-hardware-loops %}):
+the zero-count trap, the padding `nop`s, `sp2loop0`, and who has to save `LC0`.
 
 ### Threads, and why the OS cares
 
@@ -427,4 +429,4 @@ write `G1:0`.
 - QEMU [`target/hexagon`](https://github.com/qemu/qemu/tree/master/target/hexagon)
   and its [README](https://github.com/qemu/qemu/blob/master/target/hexagon/README).
 - LLVM [Hexagon backend](https://github.com/llvm/llvm-project/tree/main/llvm/lib/Target/Hexagon).
-  The encodings above are from `llvm-mc` 18.
+  The encodings above are from `llvm-mc` 22.1 (I re-checked them after first writing this with 18, nothing changed).

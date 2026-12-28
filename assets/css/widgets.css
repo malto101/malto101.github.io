@@ -179,6 +179,32 @@
 .w-chip.is-in { animation: w-pop 0.35s ease; }
 .w-chip.is-bad { border-color: var(--w-bad); background: var(--w-bad-tint); animation: w-shake 0.4s ease; }
 
+/* code listing with a moving PC: rows are addr | code | note */
+.w-code {
+  display: grid;
+  gap: 0.15rem;
+  font-family: var(--w-mono);
+  font-size: 0.8rem;
+  align-content: start;
+}
+.w-code-row {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: baseline;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid transparent;
+  border-left-width: 3px;
+  border-radius: var(--w-radius);
+  transition: background var(--w-step) ease, border-color var(--w-step) ease;
+}
+.w-code-addr { opacity: 0.55; }
+.w-code-text { white-space: pre-wrap; word-break: break-word; }
+.w-code-note { font-size: 0.7rem; opacity: 0.75; white-space: nowrap; }
+.w-code-row.is-now { background: var(--w-accent-tint); border-color: var(--w-accent); }
+.w-code-row.is-next { border-color: var(--w-border); border-left-color: var(--w-ok); border-style: dashed; border-left-style: solid; }
+.w-code-row.is-dim { opacity: 0.45; }
+
 /* swim lanes with a moving dot (sequence / timeline diagrams) */
 .w-lanes { display: grid; gap: 0.35rem; margin-bottom: 0.4rem; }
 .w-lane { display: grid; grid-template-columns: 9.5rem 1fr; align-items: center; gap: 0.5rem; }

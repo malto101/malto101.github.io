@@ -2,6 +2,8 @@
  * Hexagon widgets. Needs core.js (window.Widgets) and assets/css/widgets.css.
  *   hexagon-packet  read -> execute -> write back for one packet, incl. .new cases
  *   hexagon-slots   what fits in a packet, with real llvm-mc errors
+ *   hexagon-hwloop  a loop0 / sp2loop0 loop run packet by packet (SA0, LC0, P3, USR.LPCFG)
+ *   hexagon-loopend where :endloop0 / :endloop1 live in the parse bits, with real encodings
  * The HVM syscall walk-through is the generic `timeline` widget fed from
  * _data/widgets/hvm-syscall.yml.
  */
@@ -288,5 +290,231 @@
     }
 
     ctl.go(0);
+  });
+
+  /* ------------------------------------------------------------------ */
+  /* Hardware loop stepper: loop0 / sp2loop0, packet by packet           */
+  /* ------------------------------------------------------------------ */
+
+  /*
+   * Addresses and the padding nop are what llvm-mc 22 produces for:
+   *   { r0 = #0; r1 = #0; loop0(.Lbody, r2) }
+   *   .Lbody: { r0 = add(r0, #1) }
+   *           { r1 = add(r1, r0) }:endloop0
+   *   { jumpr r31 }
+   */
+  var LOOPS = {
+    three: { label: 'count = 3', n: 3 },
+    one: { label: 'count = 1', n: 1 },
+    zero: { label: 'count = 0', n: 0 },
+    sp2: { label: 'sp2loop0, count = 5', n: 5, sp: 2 }
+  };
+
+  function loopProgram(ex) {
+    return ex.sp
+      ? ['{ p3 = sp' + ex.sp + 'loop0(.Lbody, r2); r0 = #0; r1 = #0 }',
+        '{ r0 = add(r0, #1) }',
+        '{ if (p3) r1 = add(r1, r0) }:endloop0',
+        '{ jumpr r31 }']
+      : ['{ loop0(.Lbody, r2); r0 = #0; r1 = #0 }',
+        '{ r0 = add(r0, #1) }',
+        '{ r1 = add(r1, r0) }:endloop0',
+        '{ jumpr r31 }'];
+  }
+
+  var LOOP_ADDR = [0x00, 0x08, 0x0c, 0x14];
+  var LOOP_LABEL = ['', '.Lbody:', '', ''];
+
+  /* run it and record one frame per executed packet */
+  function loopTrace(ex) {
+    var s = { PC: 0x00, r2: ex.n, SA0: '-', LC0: '-', r0: '-', r1: '-' };
+    if (ex.sp) { s.P3 = '-'; s['USR.LPCFG'] = '-'; }
+    var frames = [{ ran: -1, next: 0, s: Object.assign({}, s), changed: [],
+      note: 'r2 = ' + ex.n + ' is the trip count. Nothing has been set up yet.' }];
+    var iter = 0;
+    var pc = 0;
+    var guard = 0;
+    while (pc !== -1 && guard++ < 64) {
+      var prev = Object.assign({}, s);
+      var note;
+      if (pc === 0) {
+        s.SA0 = 0x08; s.LC0 = ex.n; s.r0 = 0; s.r1 = 0;
+        note = (ex.sp ? 'sp' + ex.sp + 'loop0' : 'loop0') + ' sets SA0 = PC + 8 = 0x08 and LC0 = r2 = ' + ex.n + '.';
+        if (ex.sp) {
+          s.P3 = 0; s['USR.LPCFG'] = ex.sp;
+          note += ' It also clears P3 and puts ' + ex.sp + ' in USR.LPCFG: the first ' + ex.sp +
+            ' trips are pipeline warm-up.';
+        }
+        if (ex.n === 0) note += ' Nobody checks LC0 here, so a count of 0 is not "skip".';
+        pc = 1;
+      } else if (pc === 1) {
+        iter++;
+        s.r0 = s.r0 + 1;
+        note = 'Trip ' + iter + ': an ordinary packet. r0 = ' + s.r0 + '.';
+        pc = 2;
+      } else if (pc === 2) {
+        var p3 = ex.sp ? prev.P3 : 1;
+        if (p3) s.r1 = prev.r1 + prev.r0;
+        note = 'Last packet of the body. ';
+        if (ex.sp) {
+          note += p3 ? 'P3 is set, so the add runs: r1 = ' + s.r1 + '. ' : 'P3 is still 0, so the add is squashed. ';
+          var lp = prev['USR.LPCFG'];
+          if (lp) {
+            if (lp === 1) { s.P3 = 1; note += 'LPCFG was 1, so endloop0 sets P3 for the next trip. '; }
+            s['USR.LPCFG'] = lp - 1;
+          }
+        } else {
+          note += 'r1 = ' + s.r1 + '. ';
+        }
+        if (prev.LC0 > 1) {
+          s.LC0 = prev.LC0 - 1;
+          note += ':endloop0 sees LC0 = ' + prev.LC0 + ' > 1: LC0 becomes ' + s.LC0 +
+            ' and the next PC is SA0. No branch instruction and no slot used.';
+          pc = 1;
+        } else {
+          note += ':endloop0 sees LC0 = ' + prev.LC0 + ', which is not > 1, so it falls through to 0x14. ' +
+            'LC0 is not decremented on the way out.';
+          pc = 3;
+        }
+      } else {
+        note = 'Done. The body ran ' + iter + ' time' + (iter === 1 ? '' : 's') + ' for a count of ' + ex.n +
+          ', r1 = ' + s.r1 + ', and LC0 is left at ' + s.LC0 + '.';
+        if (ex.n === 0) note += ' A zero count still runs the body once.';
+        if (ex.sp) note += ' The first ' + ex.sp + ' trips skipped the add, which is what replaces the prologue.';
+        pc = -1;
+      }
+      s.PC = pc === -1 ? 'r31' : LOOP_ADDR[pc];
+      var changed = Object.keys(s).filter(function (k) { return s[k] !== prev[k]; });
+      frames.push({ ran: frames[frames.length - 1].next, next: pc, s: Object.assign({}, s), changed: changed, note: note });
+    }
+    return frames;
+  }
+
+  W.register('hexagon-hwloop', function (root) {
+    var key = 'three';
+    var trace = loopTrace(LOOPS[key]);
+    var tabs = W.tabs(Object.keys(LOOPS).map(function (k) { return [k, LOOPS[k].label]; }),
+      function (k) { key = k; trace = loopTrace(LOOPS[k]); ctl.reset(); });
+    var board = h('div', 'w-split');
+    board.style.setProperty('--split', '3fr 2fr');
+    var code = board.appendChild(h('div'));
+    var regs = board.appendChild(h('div', 'w-kv'));
+    regs.style.setProperty('--kv-min', '7rem');
+    var note = h('p', 'w-note');
+    var ctl = W.stepper({ last: function () { return trace.length - 1; }, back: true, reset: true,
+      interval: 1200, render: render });
+    W.append(root, [tabs.el, board, ctl.el, note]);
+
+    function render(i) {
+      var f = trace[i];
+      var prog = loopProgram(LOOPS[key]);
+      tabs.set(key);
+      W.listing(code, prog.map(function (txt, j) {
+        var cls = j === f.ran ? 'is-now' : j === f.next ? 'is-next' : '';
+        var tag = j === f.ran ? 'ran' : j === f.next ? 'next' : '';
+        return [W.hex(LOOP_ADDR[j], 2), (LOOP_LABEL[j] ? LOOP_LABEL[j] + ' ' : '') + txt, cls, tag];
+      }));
+      W.kv(regs, Object.keys(f.s).map(function (k) {
+        var v = f.s[k];
+        return [k, k === 'PC' || k === 'SA0' ? (typeof v === 'number' ? W.hex(v, 2) : v) : fmt(v),
+          f.changed.indexOf(k) >= 0 ? 'is-changed' : ''];
+      }));
+      note.textContent = (i ? i + '/' + (trace.length - 1) + ': ' : '') + f.note;
+    }
+
+    ctl.go(0);
+  });
+
+  /* ------------------------------------------------------------------ */
+  /* Loop-end encoding: parse bits, padding nops                         */
+  /* ------------------------------------------------------------------ */
+
+  /*
+   * Words from llvm-mc 22 (-mcpu=hexagonv73) for the loop's last packet
+   *   { r0 = add(r0,#100); r1 = add(r1,#101); ... }<suffix>
+   * Immediates >= 64 keep the assembler from turning pairs into duplexes.
+   */
+  var END_KINDS = {
+    none: { label: 'not a loop end', suffix: '', min: 1 },
+    e0: { label: ':endloop0', suffix: ':endloop0', min: 2 },
+    e1: { label: ':endloop1', suffix: ':endloop1', min: 3 },
+    e01: { label: ':endloop0:endloop1', suffix: ':endloop0:endloop1', min: 3 }
+  };
+  var END_WORDS = {
+    none: [['b000cc80'], ['b0004c80', 'b001cca1'], ['b0004c80', 'b0014ca1', 'b002ccc2'],
+      ['b0004c80', 'b0014ca1', 'b0024cc2', 'b003cce3']],
+    e0: [['b0008c80', '7f00c000'], ['b0008c80', 'b001cca1'], ['b0008c80', 'b0014ca1', 'b002ccc2'],
+      ['b0008c80', 'b0014ca1', 'b0024cc2', 'b003cce3']],
+    e1: [['b0004c80', '7f008000', '7f00c000'], ['b0004c80', 'b0018ca1', '7f00c000'],
+      ['b0004c80', 'b0018ca1', 'b002ccc2'], ['b0004c80', 'b0018ca1', 'b0024cc2', 'b003cce3']],
+    e01: [['b0008c80', '7f008000', '7f00c000'], ['b0008c80', 'b0018ca1', '7f00c000'],
+      ['b0008c80', 'b0018ca1', 'b002ccc2'], ['b0008c80', 'b0018ca1', 'b0024cc2', 'b003cce3']]
+  };
+  var PARSE_HL = { '01': 'w-hl-blue', '11': 'w-hl-green', '10': 'w-hl-purple', '00': 'w-hl-amber' };
+  var PARSE_MEANS = { '01': 'not last', '11': 'last in packet', '10': 'not last + loop-end flag', '00': 'duplex' };
+
+  function bitsCell(word) {
+    var b = parseInt(word, 16).toString(2).padStart(32, '0');
+    var td = h('td', 'w-nowrap');
+    var c = td.appendChild(h('code'));
+    var nib = function (from, to) { return b.slice(from, to).replace(/(.{4})(?=.)/g, '$1 '); };
+    c.appendChild(document.createTextNode(nib(0, 16) + ' '));
+    c.appendChild(h('span', 'w-hl ' + PARSE_HL[b.slice(16, 18)], b.slice(16, 18)));
+    c.appendChild(document.createTextNode(b.slice(18, 20) + ' ' + nib(20, 32)));
+    return td;
+  }
+
+  W.register('hexagon-loopend', function (root) {
+    var kind = 'e0';
+    var count = 1;
+    var kinds = W.tabs(Object.keys(END_KINDS).map(function (k) { return [k, END_KINDS[k].label]; }),
+      function (k) { kind = k; render(); });
+    var counts = W.tabs([1, 2, 3, 4].map(function (n) { return [String(n), n + ' insn' + (n > 1 ? 's' : '')]; }),
+      function (n) { count = Number(n); render(); });
+    var title = h('div', 'w-title');
+    var wrap = h('div', 'w-table-wrap');
+    var table = wrap.appendChild(h('table', 'w-compact'));
+    var note = h('p', 'w-note');
+    W.append(root, [kinds.el, counts.el, title, wrap, note]);
+
+    function render() {
+      var k = END_KINDS[kind];
+      var words = END_WORDS[kind][count - 1];
+      kinds.set(kind);
+      counts.set(String(count));
+      var insns = [];
+      for (var i = 0; i < count; i++) insns.push('r' + i + ' = add(r' + i + ',#' + (100 + i) + ')');
+      title.textContent = '{ ' + insns.join('; ') + ' }' + k.suffix;
+
+      table.textContent = '';
+      var head = table.appendChild(h('thead')).appendChild(h('tr'));
+      ['word', 'hex', 'bits 31..0 (15:14 = parse)', 'instruction'].forEach(function (t) {
+        head.appendChild(h('th', null, t));
+      });
+      var body = table.appendChild(h('tbody'));
+      words.forEach(function (w, j) {
+        var tr = body.appendChild(h('tr'));
+        var pb = parseInt(w, 16).toString(2).padStart(32, '0').slice(16, 18);
+        tr.appendChild(h('td', null, String(j)));
+        tr.appendChild(h('td', 'w-nowrap')).appendChild(h('code', null, w));
+        tr.appendChild(bitsCell(w));
+        var it = tr.appendChild(h('td'));
+        if (j < count) it.appendChild(h('code', null, insns[j]));
+        else it.appendChild(h('span', 'w-text-warn', 'nop (padding)'));
+        it.appendChild(h('div', 'w-muted', PARSE_MEANS[pb]));
+      });
+
+      var pad = words.length - count;
+      var msg = k.min === 1
+        ? 'An ordinary packet: every word but the last says 01, the last says 11.'
+        : k.suffix + ' is not an instruction. It is the parse bits of word 0' +
+          (kind === 'e0' ? ' (10)' : kind === 'e1' ? ' (01) and word 1 (10)' : ' and word 1 (both 10)') +
+          ', so the packet needs at least ' + k.min + ' words.';
+      if (pad) msg += ' You wrote ' + count + ', so the assembler padded it with ' + pad + ' nop' + (pad > 1 ? 's' : '') + '.';
+      else if (k.min > 1) msg += ' ' + count + ' instructions is enough, no padding needed.';
+      note.textContent = msg;
+    }
+
+    render();
   });
 })(window.Widgets);

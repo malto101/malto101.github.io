@@ -34,6 +34,10 @@ Topic modules (here `hexagon`) are listed in front matter.
 
 {% include widget.html name="hexagon-slots" caption="`hexagon-slots`" %}
 
+{% include widget.html name="hexagon-hwloop" caption="`hexagon-hwloop` (uses `W.listing`)" %}
+
+{% include widget.html name="hexagon-loopend" caption="`hexagon-loopend`" %}
+
 ## Static blocks (no JS needed)
 
 <div class="w-widget">
@@ -58,6 +62,12 @@ Topic modules (here `hexagon`) are listed in front matter.
   </div>
   <p class="w-note">w-note: the one-line explanation under a diagram.</p>
   <p class="w-aside">w-aside: a side remark.</p>
+  <div class="w-code">
+    <div class="w-code-row"><span class="w-code-addr">0x00</span><span class="w-code-text">w-code-row</span><span class="w-code-note"></span></div>
+    <div class="w-code-row is-now"><span class="w-code-addr">0x04</span><span class="w-code-text">is-now</span><span class="w-code-note">ran</span></div>
+    <div class="w-code-row is-next"><span class="w-code-addr">0x08</span><span class="w-code-text">is-next</span><span class="w-code-note">next</span></div>
+    <div class="w-code-row is-dim"><span class="w-code-addr">0x0c</span><span class="w-code-text">is-dim</span><span class="w-code-note"></span></div>
+  </div>
   <pre class="w-out">w-out: $ some command</pre>
   <pre class="w-out is-ok">w-out is-ok</pre>
   <pre class="w-out is-bad">w-out is-bad</pre>
@@ -75,3 +85,10 @@ Topic modules (here `hexagon`) are listed in front matter.
 
 Set `mermaid: true` and use a fenced `mermaid` block. Prefer it over hand-drawn HTML for
 flowcharts and sequence diagrams.
+
+## Hover glossary
+
+On by default for every post. Terms come from `_data/glossary.yml`, and the first time
+each one shows up on a page it gets a dotted underline: VLIW, a CR-class instruction,
+`LC0`, parse bits, a software-managed TLB. Hover, tap or tab to it. Headings, links, code
+blocks and widgets are never marked. Turn it off per post with `glossary: false`.

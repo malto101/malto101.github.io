@@ -135,6 +135,23 @@
     return el;
   };
 
+  /*
+   * Code listing with per-row state (a program counter walking through code).
+   * rows: [[addr, text, 'is-now'|'is-next'|'is-dim'|'', note], ...]. addr and note are optional.
+   */
+  W.listing = function (el, rows) {
+    el.textContent = '';
+    el.classList.add('w-code');
+    rows.forEach(function (r) {
+      var row = W.h('div', 'w-code-row' + (r[2] ? ' ' + r[2] : ''));
+      row.appendChild(W.h('span', 'w-code-addr', r[0] || ''));
+      row.appendChild(W.h('span', 'w-code-text', r[1]));
+      row.appendChild(W.h('span', 'w-code-note', r[3] || ''));
+      el.appendChild(row);
+    });
+    return el;
+  };
+
   /* ---------- registry ---------- */
 
   function config(el) {
