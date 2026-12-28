@@ -1,0 +1,417 @@
+# Hover glossary, shown on every post by assets/js/glossary.js.
+#
+#   id:
+#     term:   heading shown in the popover
+#     expand: optional, what the abbreviation stands for (shown greyed out)
+#     match:  optional list of exact, case-sensitive spellings to look for (default: [term]).
+#             A spelling also matches an inline `code` span whose whole text is that spelling.
+#     short:  the one-liner. Keep it to one or two sentences.
+#     link:   optional "read more" target. Internal links (/posts/...) are dropped on their own page.
+#
+# Only the first occurrence of each entry on a page gets marked.
+
+# ---------- general architecture ----------
+dsp:
+  term: "DSP"
+  expand: "digital signal processor"
+  short: "A CPU tuned for number crunching on streams of data (audio, camera, sensors, ML), usually wide, in-order and power-efficient instead of fast at branchy code."
+  link: https://en.wikipedia.org/wiki/Digital_signal_processor
+snapdragon:
+  term: "Snapdragon"
+  short: "Qualcomm's line of phone/laptop/IoT SoCs. Every one of them has at least one Hexagon DSP inside next to the Arm CPU cores."
+  link: https://en.wikipedia.org/wiki/Qualcomm_Snapdragon
+vliw:
+  term: "VLIW"
+  expand: "very long instruction word"
+  short: "The compiler, not the hardware, decides which instructions run in parallel and bundles them together. Simpler, lower-power cores, smarter compilers."
+  link: https://en.wikipedia.org/wiki/Very_long_instruction_word
+packet:
+  term: "packet"
+  match: [packet, packets]
+  short: "Hexagon's VLIW bundle, 1 to 4 instructions in curly braces that issue together. All of them read regs before any of them write."
+  link: /posts/hexagon-isa-and-the-hexagon-vm/#packets-four-instructions-one-read-phase-one-write-phase
+slot:
+  term: "slot"
+  match: [slot, slots]
+  short: "One of the four execution lanes (0 to 3) in a packet. Each instruction class can only run in certain slots, e.g. loads/stores in 0 and 1, CR ops in 3."
+  link: /posts/hexagon-isa-and-the-hexagon-vm/#slots
+iclass:
+  term: "instruction class"
+  match: [ICLASS, instruction class, instruction classes]
+  short: "The top 4 bits of a Hexagon word. They pick the class (ALU32, XTYPE, LD, ST, CR, J, NV, ...) and with it which slots the instruction may use."
+  link: /posts/hexagon-isa-and-the-hexagon-vm/#slots
+alu32:
+  term: "ALU32"
+  short: "Simple 32-bit ALU instructions (add, and, mux, transfers). The cheap class, allowed in any of the four slots."
+  link: /posts/hexagon-isa-and-the-hexagon-vm/#slots
+xtype:
+  term: "XTYPE"
+  short: "The \"everything else\" arithmetic class, i.e. multiplies, shifts, 64-bit and DSP-ish ops. Slots 2 and 3 only."
+  link: /posts/hexagon-isa-and-the-hexagon-vm/#slots
+cr-class:
+  term: "CR-class instruction"
+  match: [CR-class instruction, CR-class, CR class]
+  expand: "control register"
+  short: "Instructions that work on control regs and predicates, e.g. loop0/loop1, predicate logic, transfers to/from C regs. They only run in slot 3."
+  link: /posts/hexagon-isa-and-the-hexagon-vm/#slots
+control-register:
+  term: "control register"
+  match: [control register, control registers]
+  short: "The C0–C31 file next to the general regs. Holds the loop regs, predicates, USR, PC, UGP, GP and friends. Moved with plain transfers like `r0 = lc0`."
+  link: /posts/hexagon-isa-and-the-hexagon-vm/#registers
+predicate:
+  term: "predicate register"
+  match: [predicate register, predicate registers, predicates, predicated]
+  short: "P0–P3, 8-bit regs holding compare results. Instructions can be made conditional on one with `if (p0) ...`."
+  link: https://en.wikipedia.org/wiki/Predication_(computer_architecture)
+dot-new:
+  term: "dot-new"
+  match: [dot-new, .new]
+  short: "Using a value produced earlier in the same packet, written `p0.new` or `r7.new`. The one exception to \"everyone reads before anyone writes\"."
+  link: /posts/hexagon-isa-and-the-hexagon-vm/#packets-four-instructions-one-read-phase-one-write-phase
+new-value-store:
+  term: "new-value store"
+  match: [new-value store, new-value stores]
+  short: "A store whose data reg is written by another instruction in the same packet, e.g. `memw(r6) = r7.new`."
+new-value-jump:
+  term: "new-value compare-jump"
+  match: [new-value compare-jump, new-value compare-jumps]
+  short: "A compare-and-branch on a reg written earlier in the same packet, e.g. `if (cmp.eq(r1.new,#0)) jump`."
+compound:
+  term: "compound instruction"
+  match: [compound instruction, compound compare-jump, compound]
+  short: "Two common operations (e.g. compare + jump) fused into one 32-bit encoding so a packet fits more work."
+duplex:
+  term: "duplex"
+  match: [duplex, duplexes]
+  short: "Two 16-bit \"sub-instructions\" packed into one 32-bit word, marked by parse bits 00. Saves code size for common short ops."
+  link: /posts/hexagon-isa-and-the-hexagon-vm/#what-a-packet-actually-looks-like-in-memory
+parse-bits:
+  term: "parse bits"
+  match: [parse bits, parse field]
+  short: "Bits 15:14 of every Hexagon word. They say \"more words in this packet\", \"end of packet\" or \"duplex\", and in the first two words they also carry the :endloop flags."
+  link: /posts/hexagon-isa-and-the-hexagon-vm/#what-a-packet-actually-looks-like-in-memory
+immext:
+  term: "constant extender"
+  match: [constant extender, immext]
+  short: "An extra word (`immext`) that supplies the upper 26 bits of a big immediate for the next instruction. That's how Hexagon gets 32-bit constants out of 32-bit encodings."
+  link: /posts/hexagon-isa-and-the-hexagon-vm/#what-a-packet-actually-looks-like-in-memory
+software-pipelining:
+  term: "software-pipelined"
+  match: [software-pipelined, software pipelining]
+  short: "Overlapping loop iterations, so one trip's load, the previous trip's math and an older trip's store all run together. Needs a prologue/epilogue to fill and drain."
+  link: https://en.wikipedia.org/wiki/Software_pipelining
+zero-overhead-loop:
+  term: "zero-overhead loop"
+  match: [zero-overhead loop, zero-overhead loops, hardware loop, hardware loops]
+  short: "A loop where the hardware handles count-and-branch itself, so the body has no compare or branch instruction."
+  link: https://en.wikipedia.org/wiki/Zero-overhead_looping
+hardware-thread:
+  term: "hardware thread"
+  match: [hardware thread, hardware threads]
+  short: "Hexagon cores interleave several threads in hardware, each with its own regs. The OS sees them as separate CPUs."
+  link: /posts/hexagon-isa-and-the-hexagon-vm/#threads-and-why-the-os-cares
+smp:
+  term: "SMP"
+  expand: "symmetric multiprocessing"
+  short: "Several identical CPUs sharing one memory and one OS image."
+  link: https://en.wikipedia.org/wiki/Symmetric_multiprocessing
+tlb:
+  term: "TLB"
+  expand: "translation lookaside buffer"
+  short: "The cache of virtual-to-physical address translations. On Hexagon it's filled by software, not by a hardware page-table walker."
+  link: https://en.wikipedia.org/wiki/Translation_lookaside_buffer
+software-tlb:
+  term: "software-managed TLB"
+  match: [software-managed TLB, software-managed]
+  short: "A TLB miss traps to software, which looks up the page table and writes the entry itself. MIPS and Hexagon both work like this."
+  link: https://en.wikipedia.org/wiki/Translation_lookaside_buffer#TLB-miss_handling
+page-table-walker:
+  term: "page-table walker"
+  short: "Hardware that walks the page tables on a TLB miss (x86, Arm). Hexagon doesn't have one."
+  link: https://en.wikipedia.org/wiki/Page_table
+pmu:
+  term: "PMU"
+  expand: "performance monitoring unit"
+  short: "Hardware counters for cycles, stalls, cache misses and so on."
+  link: https://en.wikipedia.org/wiki/Hardware_performance_counter
+self-modifying:
+  term: "self-modifying code"
+  short: "Code that writes instructions and then runs them (JITs, loaders). Needs cache maintenance and on Hexagon an `isync`/`idsync` before it's safe."
+  link: https://en.wikipedia.org/wiki/Self-modifying_code
+abi:
+  term: "ABI"
+  expand: "application binary interface"
+  short: "The calling convention and friends, i.e. which regs carry args, which ones a function may trash (caller-saved) and which it must keep (callee-saved)."
+  link: https://en.wikipedia.org/wiki/Application_binary_interface
+caller-saved:
+  term: "caller-saved"
+  short: "A reg any function call is allowed to clobber. If the caller still needs the value after the call, saving it is the caller's problem."
+  link: https://en.wikipedia.org/wiki/Calling_convention#Caller-saved_vs._callee-saved
+clobber:
+  term: "clobber list"
+  match: [clobber list, clobbers]
+  short: "The part of a GCC/clang inline asm statement that tells the compiler which regs the asm trashes."
+  link: https://gcc.gnu.org/onlinedocs/gcc/Extended-Asm.html#Clobbers-and-Scratch-Registers
+cooperative-switch:
+  term: "cooperative switch"
+  match: [cooperative switch, cooperative `arch_switch`]
+  short: "A context switch that only happens when the thread calls into the scheduler, so it only has to save callee-saved regs."
+  link: https://en.wikipedia.org/wiki/Cooperative_multitasking
+
+# ---------- Hexagon registers ----------
+loop-regs:
+  term: "SA0 / LC0"
+  match: [SA0, LC0, SA1, LC1, LC0/SA0, SA0/LC0]
+  expand: "start address / loop count"
+  short: "The hardware-loop regs (C0–C3). SAn is where the body starts, LCn counts the trips left. Caller-saved."
+  link: /posts/hexagon-hardware-loops/#the-two-line-version
+loopn:
+  term: "loop0 / loop1"
+  match: [loop0, loop1, loopN, loopN(start, count)]
+  short: "The setup instruction for a hardware loop. Sets SAn and LCn in one go (and clears USR.LPCFG). CR class, slot 3 only."
+  link: /posts/hexagon-hardware-loops/#the-setup-instruction
+endloop:
+  term: ":endloop0"
+  match: [":endloop0", ":endloop1", "endloop0", "endloop1", ":endloop"]
+  short: "Not an instruction. It's the parse-bit pattern 10 in word 0 (loop 0) or word 1 (loop 1) of a loop's last packet."
+  link: /posts/hexagon-hardware-loops/#where-endloop0-actually-lives
+spnloop0:
+  term: "spNloop0"
+  match: [spNloop0, sp1loop0, sp2loop0, sp3loop0, "p3 = spNloop0(start, count)"]
+  short: "loop0 for software-pipelined loops. Also clears P3 and sets USR.LPCFG to N, and P3 turns on after N trips so stores can wait for the pipeline to fill."
+  link: /posts/hexagon-hardware-loops/#sp2loop0-p3-and-usrlpcfg
+usr:
+  term: "USR"
+  expand: "user status register"
+  short: "Hexagon's user-mode status reg. Holds overflow/FP flags, rounding mode and LPCFG."
+  link: https://docs.qualcomm.com/bundle/publicresource/80-N2040-53_REV_AB_Qualcomm_Hexagon_V73_Programmers_Reference_Manual.pdf
+lpcfg:
+  term: "USR.LPCFG"
+  match: [USR.LPCFG, LPCFG]
+  short: "Bits 9:8 of USR. A small countdown used by spNloop0: each endloop0 decrements it and the one that sees 1 sets P3."
+  link: /posts/hexagon-hardware-loops/#sp2loop0-p3-and-usrlpcfg
+p3:
+  term: "P3"
+  short: "The last of the four predicate regs. Normal otherwise, but spNloop0 uses it as its \"pipeline is full, go ahead and store\" flag."
+ugp:
+  term: "UGP"
+  expand: "user general pointer"
+  short: "A user-mode control reg the ABI uses as the thread pointer, i.e. where TLS lives."
+tls:
+  term: "TLS"
+  expand: "thread-local storage"
+  short: "Per-thread copies of a global variable (`_Thread_local`), found through a thread pointer reg."
+  link: https://en.wikipedia.org/wiki/Thread-local_storage
+framelimit:
+  term: "FRAMELIMIT"
+  short: "Stack-overflow guard. allocframe traps if the new SP would go below it."
+framekey:
+  term: "FRAMEKEY"
+  short: "A key XORed into the saved return address on the stack, a cheap defence against return-address overwrites."
+utimer:
+  term: "UTIMER"
+  match: [UTIMER, UPCYCLE]
+  short: "User-readable 64-bit timer and cycle counters, so you can time stuff without a syscall."
+qtimer:
+  term: "QTimer"
+  short: "Qualcomm's memory-mapped system timer block, the clock source behind UTIMER."
+ssr:
+  term: "SSR"
+  expand: "supervisor status register"
+  short: "Holds the cause code of the last exception plus mode bits (user/guest/monitor, interrupts on/off)."
+elr:
+  term: "ELR"
+  expand: "exception link register"
+  short: "Where the core saves the PC when an exception or interrupt hits. Returning from the handler jumps back there."
+evb:
+  term: "EVB"
+  expand: "exception vector base"
+  short: "Address of the exception vector table, the code the core jumps to on any event."
+badva:
+  term: "BADVA"
+  expand: "bad virtual address"
+  short: "The address that caused the last memory fault."
+cause-code:
+  term: "cause code"
+  short: "The number that says why an exception happened (TLB miss, misaligned access, illegal instruction...). Lives in SSR, and the HVM passes it to the guest in GSR."
+
+# ---------- HVM ----------
+hvm:
+  term: "HVM"
+  expand: "Hexagon Virtual Machine"
+  short: "Qualcomm's paravirtual interface between a guest OS and a tiny monitor running in monitor mode. Linux on Hexagon runs as an HVM guest."
+  link: https://docs.qualcomm.com/bundle/publicresource/80-NB419-3_REV_A_Hexagin_Virtual_Machine_Specification.pdf
+vmm:
+  term: "VMM"
+  expand: "virtual machine monitor"
+  match: [VMM, hypervisor]
+  short: "The hypervisor. Here it's the small program that owns the real TLB and exception regs and implements the HVM calls."
+  link: https://en.wikipedia.org/wiki/Hypervisor
+monitor-mode:
+  term: "monitor mode"
+  short: "Hexagon's most privileged mode, above guest (OS) and user. The VMM runs here."
+guest-mode:
+  term: "guest mode"
+  short: "The privilege level a guest OS kernel runs in under the HVM. Below monitor, above user."
+paravirt:
+  term: "paravirt"
+  match: [paravirt, paravirtual, paravirtualized]
+  short: "The guest knows it's virtualized and calls the hypervisor directly instead of the hypervisor trapping and emulating privileged instructions."
+  link: https://en.wikipedia.org/wiki/Paravirtualization
+trap0:
+  term: "trap0"
+  short: "The user-to-kernel syscall instruction."
+trap1:
+  term: "trap1"
+  short: "The guest-to-VMM call instruction. HVM calls like vmrte or vmnewmap are trap1 with a number."
+vmrte:
+  term: "vmrte"
+  short: "HVM call that returns from an event to the guest, like rte on real hardware. It restores PC and mode from the guest regs."
+vmnewmap:
+  term: "vmnewmap"
+  match: [vmnewmap, vmclrmap]
+  short: "HVM calls that switch the guest's page table (vmnewmap) and flush cached translations (vmclrmap)."
+guest-regs:
+  term: "G0–G3"
+  match: [G0–G3, GELR, GSR, GOSP, GBADVA, G0]
+  short: "The four guest regs the VMM fills on each event, i.e. the guest's ELR (GELR), cause (GSR), other-stack pointer (GOSP) and fault address (GBADVA)."
+gevb:
+  term: "GEVB"
+  expand: "guest event vector base"
+  short: "The guest's own vector table address, registered with the VMM. Events get delivered there."
+event-record:
+  term: "event record"
+  short: "The state the VMM hands the guest on an event, i.e. what's in G0–G3."
+vcpu:
+  term: "vCPU"
+  match: [vCPU, vCPUs, virtual CPU, virtual processors]
+  short: "A CPU as the guest sees it. The VMM maps it onto a hardware thread."
+  link: https://en.wikipedia.org/wiki/Virtual_machine
+interrupt-controller:
+  term: "interrupt controller"
+  match: [interrupt controller, virtual interrupt controller]
+  short: "Hardware that collects interrupt lines and tells the CPU which one fired."
+  link: https://en.wikipedia.org/wiki/Programmable_interrupt_controller
+l2vic:
+  term: "L2VIC"
+  expand: "level-2 vectored interrupt controller"
+  short: "The interrupt controller sitting in front of Hexagon cores on Qualcomm SoCs."
+minivm:
+  term: "minivm"
+  short: "Qualcomm's open-source reference VMM for the HVM (github.com/qualcomm/hexagonMVM)."
+  link: https://github.com/qualcomm/hexagonMVM
+
+# ---------- tools and docs ----------
+prm:
+  term: "PRM"
+  expand: "Programmer's Reference Manual"
+  match: [PRM, V73 manual]
+  short: "Qualcomm's public Hexagon ISA manual. These posts use the V73 edition."
+  link: https://docs.qualcomm.com/bundle/publicresource/80-N2040-53_REV_AB_Qualcomm_Hexagon_V73_Programmers_Reference_Manual.pdf
+llvm-mc:
+  term: "llvm-mc"
+  short: "LLVM's standalone assembler/disassembler. `--show-encoding` prints the bytes for each instruction."
+  link: https://llvm.org/docs/CommandGuide/llvm-mc.html
+llvm-objdump:
+  term: "llvm-objdump"
+  short: "LLVM's disassembler for object files and ELFs."
+  link: https://llvm.org/docs/CommandGuide/llvm-objdump.html
+qemu:
+  term: "QEMU"
+  short: "Open-source emulator. Its Hexagon target is generated from the same instruction definitions as the official tools."
+  link: https://github.com/qemu/qemu/tree/master/target/hexagon
+qemu-user:
+  term: "QEMU user mode"
+  short: "QEMU running a single Linux program and turning its syscalls into host syscalls, no kernel or board needed."
+  link: https://www.qemu.org/docs/master/user/main.html
+hexagon-sim:
+  term: "hexagon-sim"
+  short: "Qualcomm's instruction-set simulator from the Hexagon SDK."
+musl:
+  term: "musl"
+  short: "A small libc. QEMU's Hexagon Linux-user target uses it."
+  link: https://musl.libc.org/
+zephyr:
+  term: "Zephyr"
+  short: "An open-source RTOS from the Linux Foundation. It has a Hexagon port."
+  link: https://zephyrproject.org/
+sigill:
+  term: "SIGILL"
+  short: "The signal a program gets when it executes an illegal instruction."
+  link: https://en.wikipedia.org/wiki/Signal_(IPC)#SIGILL
+pt-regs:
+  term: "pt_regs"
+  short: "Linux's per-arch struct holding a task's saved regs on kernel entry."
+signal-frame:
+  term: "signal frame"
+  short: "What the kernel pushes on the user stack before running a signal handler, so sigreturn can restore the interrupted state."
+  link: https://man7.org/linux/man-pages/man2/sigreturn.2.html
+
+# ---------- other ISAs (comparison section) ----------
+lob:
+  term: "low-overhead branch"
+  match: [low-overhead branch, low-overhead branches, LOB]
+  short: "Armv8.1-M's hardware loop extension (Cortex-M55/M85). WLS/DLS start a loop with the count in LR, LE ends it."
+  link: https://developer.arm.com/documentation/ddi0553/latest/
+wls:
+  term: "WLS / DLS"
+  match: [WLS, DLS, wls, DLSTP, dlstp.32]
+  expand: "while / do loop start"
+  short: "Arm's loop setup. Both put the count in LR, and WLS also jumps over the loop if the count is 0. DLSTP is the tail-predicated MVE flavour."
+  link: https://developer.arm.com/documentation/ddi0553/latest/
+le:
+  term: "LE"
+  match: [LE, LETP, letp]
+  expand: "loop end"
+  short: "Arm's loop-end branch, i.e. if LR > 1, decrement it and jump back. The core may cache the loop so later trips skip the branch."
+  link: https://developer.arm.com/documentation/ddi0553/latest/
+lo-branch-info:
+  term: "LO_BRANCH_INFO"
+  short: "Arm's optional cache of the current low-overhead loop's start and end. Implementations can drop it at any time, so it's never saved."
+mve:
+  term: "MVE"
+  expand: "M-profile Vector Extension (Helium)"
+  short: "128-bit SIMD for Cortex-M. Its tail-predicated loops mask off the extra lanes on the last trip."
+  link: https://developer.arm.com/Architectures/Helium
+tail-predication:
+  term: "tail-predicated"
+  match: [tail-predicated, tail predication]
+  short: "The last vector iteration turns off the lanes past the end of the data instead of running a scalar cleanup loop."
+lr:
+  term: "LR"
+  expand: "link register"
+  short: "Holds the return address after a call (R31 on Hexagon, R14 on Arm). Arm's low-overhead loops reuse it as the loop counter."
+  link: https://en.wikipedia.org/wiki/Link_register
+xtensa:
+  term: "Xtensa"
+  short: "Cadence/Tensilica's configurable CPU ISA. HiFi audio DSPs and the ESP32 are built on it."
+  link: https://en.wikipedia.org/wiki/Tensilica
+hifi:
+  term: "HiFi"
+  match: [HiFi, Tensilica HiFi]
+  short: "Cadence's Xtensa-based audio DSP family, found in a lot of phone and earbud SoCs. Hexagon's most direct competitor."
+  link: https://en.wikipedia.org/wiki/Tensilica
+xtensa-loop:
+  term: "LBEG / LEND / LCOUNT"
+  match: [LBEG, LEND, LCOUNT, LOOPNEZ, LOOPGTZ, loopnez, loopgtz]
+  short: "Xtensa's loop regs (begin, end, count). When the PC hits LEND with LCOUNT ≠ 0 the core decrements and jumps to LBEG. LOOPNEZ/LOOPGTZ skip on 0 / ≤ 0."
+  link: https://github.com/qemu/qemu/blob/master/target/xtensa/translate.c
+ctr:
+  term: "CTR"
+  expand: "count register"
+  match: [CTR, mtctr, bdnz]
+  short: "PowerPC's loop counter. `mtctr` loads it, `bdnz` decrements and branches while it's not zero."
+  link: https://en.wikipedia.org/wiki/IBM_POWER_architecture
+core-v:
+  term: "CORE-V"
+  short: "OpenHW Group's family of open RISC-V cores. Some have custom extensions, including a hardware loop one."
+  link: https://docs.openhwgroup.org/projects/cv32e40p-user-manual/en/latest/
+riscv:
+  term: "RISC-V"
+  short: "The open ISA. The base spec has no hardware loops."
+  link: https://en.wikipedia.org/wiki/RISC-V
+out-of-order:
+  term: "out-of-order"
+  short: "Cores that reorder instructions at run time to hide latency. They predict loop branches well enough that hardware loops don't buy much."
+  link: https://en.wikipedia.org/wiki/Out-of-order_execution

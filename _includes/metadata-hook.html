@@ -17,3 +17,11 @@
 {%- endfor -%}
 {%- endif -%}
 {%- endif -%}
+{%- comment -%}
+  Hover glossary on every post (opt out with `glossary: false`). Terms live in _data/glossary.yml.
+{%- endcomment -%}
+{%- if page.layout == 'post' and page.glossary != false and site.data.glossary %}
+<link rel="stylesheet" href="{{ '/assets/css/glossary.css' | relative_url }}">
+<script type="application/json" id="gl-data">{{ site.data.glossary | jsonify }}</script>
+<script src="{{ '/assets/js/glossary.js' | relative_url }}" defer></script>
+{%- endif %}

@@ -1,0 +1,42 @@
+/* Hover glossary (assets/js/glossary.js). Uses Chirpy's theme vars so it works light and dark. */
+
+.gl {
+  text-decoration: underline dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: var(--text-muted-color, currentColor);
+  cursor: help;
+  border-radius: 2px;
+}
+.gl:hover,
+.gl:focus-visible,
+.gl[aria-describedby] {
+  text-decoration-color: var(--link-color, currentColor);
+  outline: none;
+}
+.gl:focus-visible { box-shadow: 0 0 0 2px var(--link-color, currentColor); }
+.gl > code { text-decoration: inherit; }
+
+.gl-pop {
+  position: absolute;
+  z-index: 1100;
+  max-width: min(22rem, calc(100vw - 16px));
+  padding: 0.6rem 0.75rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--text-color);
+  background: var(--card-bg, var(--main-bg));
+  border: 1px solid var(--main-border-color, rgba(127, 127, 127, 0.3));
+  border-radius: 0.5rem;
+  box-shadow: var(--card-shadow, 0 4px 14px rgba(0, 0, 0, 0.18));
+}
+.gl-pop[hidden] { display: none; }
+.gl-pop .gl-term { font-weight: 600; margin-bottom: 0.2rem; }
+.gl-pop .gl-expand {
+  font-weight: 400;
+  color: var(--text-muted-color);
+  margin-left: 0.4rem;
+}
+.gl-pop p { margin: 0 0 0.35rem; }
+.gl-pop p:last-child { margin-bottom: 0; }
+.gl-pop a { font-size: 0.8rem; }
