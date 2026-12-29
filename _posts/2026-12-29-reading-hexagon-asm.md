@@ -1,6 +1,6 @@
 ---
 title: "Reading Hexagon asm you didn't write"
-date: 2026-12-30 12:00:00 +0530
+date: 2026-12-29 20:45:00 +0530
 categories: [Hexagon, Toolchain]
 tags: [hexagon, asm, llvm, qemu, linux, zephyr, minivm]
 description: >-
@@ -28,8 +28,6 @@ is the context that lives somewhere else, in a header with offsets, in a C file 
 builds a fake stack frame, in a Makefile that pins a register.
 
 ## How I got here
-
-<!-- CHECK (Dhruv): this section is your story, reword it so it's true to how it went -->
 
 Most of what I do on Hexagon is in code I didn't start. Brian Cain
 ([androm3da](https://github.com/androm3da)) landed the
@@ -462,7 +460,6 @@ error: Instruction is marked `isSolo' and cannot have other instructions in the 
 Two reasons. `trap1(#3)` is really `trap1(r0,#3)`, which writes `r0`. And it's `isSolo`,
 it must be alone in its packet.
 
-<!-- CHECK (Dhruv): true? -->
 I later rewrote a lot of this file (from 2026-09-28 on, ending with "keep switch context
 in the thread struct" on 2026-12-09, which switches to the other kind of handle the
 header describes). I couldn't have done any of that without reading the original first.
@@ -582,7 +579,7 @@ PRM's `trap1` pseudocode (`#u == 1` is VMRTE, `#u == 3` is VMSETIE) and the HVM 
 Then the fun part. The first packet of `.Lft1_setie` has `r3 = sgp0`. Remember `crswap` put the
 guest's `r0` in `sgp0`, and Zephyr set `r0 = #1` right before the trap. So `r3 = 1`,
 the new interrupt state, read across two code bases and a privilege change.
-<!-- CHECK (Dhruv): add how reading both sides went for you -->
+
 Reading the guest side and the monitor side together is how the protocol makes sense.
 
 On the way out, `.Lfast_exit` sets `SSR.UM` back, restores the spilled registers and
