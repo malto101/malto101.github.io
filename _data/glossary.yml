@@ -205,7 +205,7 @@ tls:
   link: https://en.wikipedia.org/wiki/Thread-local_storage
 framelimit:
   term: "FRAMELIMIT"
-  short: "Stack-overflow guard. allocframe traps if the new SP would go below it."
+  short: "Stack-overflow guard. allocframe traps (cause 0x27) if the new SP would go below it, but only in user and guest mode."
 framekey:
   term: "FRAMEKEY"
   short: "A key XORed into the saved return address on the stack, a cheap defence against return-address overwrites."
@@ -415,3 +415,58 @@ out-of-order:
   term: "out-of-order"
   short: "Cores that reorder instructions at run time to hide latency. They predict loop branches well enough that hardware loops don't buy much."
   link: https://en.wikipedia.org/wiki/Out-of-order_execution
+
+# ---------- bare-metal boot ----------
+crt0:
+  term: "crt0"
+  match: [crt0, crt0.S]
+  short: "The tiny startup file that runs before main: sets up the stack, clears .bss, calls main. Usually asm."
+  link: https://en.wikipedia.org/wiki/Crt0
+linker-script:
+  term: "linker script"
+  short: "Tells the linker where each section goes in memory and defines symbols like `__bss_start` for the startup code."
+  link: https://sourceware.org/binutils/docs/ld/Scripts.html
+bss:
+  term: ".bss"
+  short: "Globals that start at zero. They take no space in the image, so the startup code has to zero that RAM itself."
+  link: https://en.wikipedia.org/wiki/.bss
+data-section:
+  term: ".data"
+  short: "Globals with a non-zero initial value. Stored in the image, copied to RAM at boot if the image lives in flash."
+  link: https://en.wikipedia.org/wiki/Data_segment
+vector-table:
+  term: "vector table"
+  match: [vector table, reset vector]
+  short: "The code the core jumps to on reset, exceptions and interrupts. On Hexagon it's one 4-byte slot per event at EVB."
+pie:
+  term: "PIE"
+  expand: "position-independent executable"
+  match: [PIE, PIC]
+  short: "Code that runs at any address, so globals are reached PC-relative. Pointers stored in data still need fixups at load time."
+  link: https://en.wikipedia.org/wiki/Position-independent_code
+small-data:
+  term: "small data"
+  match: [small data, GP, _SDA_BASE_]
+  short: "Small globals grouped in .sdata/.sbss and addressed off the `GP` reg with a short offset. `GP` has to point at `_SDA_BASE_`."
+semihosting:
+  term: "semihosting"
+  short: "A trap the debugger or simulator catches to do I/O for the target (print, open files, exit). Handy when there's no UART."
+  link: https://developer.arm.com/documentation/dui0471/m/what-is-semihosting-/what-is-semihosting-
+pl011:
+  term: "PL011"
+  match: [PL011, UART]
+  short: "Arm's standard UART block. QEMU's Hexagon virt machine has one at 0x10000000, write a byte to offset 0 and it shows up."
+  link: https://developer.arm.com/documentation/ddi0183/latest/
+syscfg:
+  term: "SYSCFG"
+  short: "Hexagon system config reg: MMU, I and D cache and global interrupt enables. All off at reset."
+double-exception:
+  term: "double exception"
+  short: "An exception taken while SSR.EX is still set. Hexagon reports cause 0x03 instead of the real one."
+rte:
+  term: "rte"
+  short: "Return from exception: jump to ELR and clear SSR.EX in one go."
+lld:
+  term: "lld"
+  short: "LLVM's linker. Fast and mostly a drop-in for GNU ld, but its Hexagon port skips some relocations."
+  link: https://lld.llvm.org/

@@ -1,0 +1,73 @@
+# Reset to main on QEMU virt, one stop per interesting packet of crt0.S.
+# Addresses are from the clang 22.1.8 / lld build in the post (llvm-objdump of boot.elf).
+# PC and SP come from `-d cpu` with one-insn-per-tb, SSR from reading it in C.
+# Rendered by the generic `timeline` widget (assets/js/widgets/core.js).
+interval: 1800
+kvMin: 13rem
+lanes:
+  - { id: core, label: "Core" }
+  - { id: crt0, label: "crt0.S" }
+  - { id: c,    label: "C" }
+steps:
+  - lane: core
+    tag: "reset"
+    text: >-
+      Thread 0 comes out of reset. QEMU zeroes every register, sets SSR to "exception,
+      cause 0" and starts at the ELF entry, which is _start = 0. MMU and caches are off.
+    state: { PC: "0x00000000", SSR: "0x00020000  (EX=1, cause 0)", EVB: "0x00000000", SP: "0x00000000", counter: "whatever RAM had" }
+
+  - lane: crt0
+    tag: "jump reset"
+    text: "Word 0 of the vector table is the reset vector. It just jumps over the other 31."
+    state: { PC: "0x00000080", SSR: "0x00020000  (EX=1, cause 0)", EVB: "0x00000000", SP: "0x00000000", counter: "whatever RAM had" }
+    changed: [PC]
+
+  - lane: crt0
+    tag: "ssr = r0; isync"
+    text: >-
+      Clear SSR. Now EX is 0, so the next exception is a normal one and not a double
+      exception. Still monitor mode, interrupts still off.
+    state: { PC: "0x00000088", SSR: "0x00000000", EVB: "0x00000000", SP: "0x00000000", counter: "whatever RAM had" }
+    changed: [PC, SSR]
+
+  - lane: crt0
+    tag: "evb = r0"
+    text: >-
+      Point EVB at the table. It already resets to 0 on QEMU, but that's QEMU's default
+      and not something I want to depend on.
+    state: { PC: "0x00000094", SSR: "0x00000000", EVB: "0x00000000  (_start)", SP: "0x00000000", counter: "whatever RAM had" }
+    changed: [PC, EVB]
+
+  - lane: crt0
+    tag: "r29 = ##__stack_top"
+    text: "A real stack: 16K right after .bss, top at 0x4338. FP = 0 ends the frame chain."
+    state: { PC: "0x000000a0", SSR: "0x00000000", EVB: "0x00000000  (_start)", SP: "0x00004338", counter: "whatever RAM had" }
+    changed: [PC, SP]
+
+  - lane: crt0
+    tag: "{ memd(r0++#8) = r3:2 }:endloop0"
+    text: >-
+      Zero .bss with a hardware loop. .bss is 0x330 to 0x338 here, so LC0 = 1 and the
+      body runs once.
+    state: { PC: "0x000000cc", SSR: "0x00000000", EVB: "0x00000000  (_start)", SP: "0x00004338", counter: "0" }
+    changed: [PC, counter]
+
+  - lane: c
+    tag: "call main"
+    text: "18 packets after reset we're in C. LR = 0xd8, the packet after the call."
+    state: { PC: "0x00000100", SSR: "0x00000000", EVB: "0x00000000  (_start)", SP: "0x00004338", counter: "0" }
+    changed: [PC]
+
+  - lane: c
+    tag: "counter++"
+    text: "main does its thing. allocframe pushes FP:LR at 0x4330, which is real RAM this time."
+    state: { PC: "main", SSR: "0x00000000", EVB: "0x00000000  (_start)", SP: "0x00004330", counter: "1" }
+    changed: [PC, SP, counter]
+
+  - lane: crt0
+    tag: "r2 = r0; stop(r0)"
+    text: >-
+      main returns 7. crt0 copies it to r2 and stops the thread. It was the last running
+      thread, so QEMU shuts down with exit status 7.
+    state: { PC: "0x000000dc", SSR: "0x00000000", EVB: "0x00000000  (_start)", SP: "0x00004338", counter: "1" }
+    changed: [PC, SP]
