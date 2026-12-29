@@ -1,0 +1,79 @@
+# Linux __hexagon_udivsi3 (arch/hexagon/lib/udivsi3.S, v7.4) computing 100 / 7.
+# Assembled on its own with clang 22.1.8 and run in qemu-hexagon 11.1.4 user mode.
+# Values are from `-d cpu,nochain -one-insn-per-tb`. Each step shows the state after the packet.
+# Rendered by the generic `timeline` widget (assets/js/widgets/core.js).
+interval: 1800
+kvMin: 9rem
+lanes:
+  - { id: setup, label: "setup" }
+  - { id: loop,  label: "loop body" }
+  - { id: tail,  label: "last packet" }
+steps:
+  - lane: setup
+    tag: "entry"
+    text: >-
+      Called as linux_udivsi3(100, 7). ABI says r0 and r1 are the two arguments. Everything
+      else is whatever the caller left behind.
+    state: { r0: "100", r1: "7", r2: "junk", r3: "junk", r4: "junk", r6: "junk", LC0: "0", P0: "junk" }
+
+  - lane: setup
+    tag: "cl0 x2, combine, cmp"
+    text: >-
+      Leading zeros: 100 has 25, 7 has 29. r5:4 = 1:0. P0 asks "divisor > dividend?" and the
+      answer is no, so the early return in the next packet won't fire.
+    state: { r0: "100", r1: "7", r2: "25", r3: "29", r4: "0", r6: "junk", LC0: "0", P0: "false" }
+    changed: [r2, r3, r4, P0]
+
+  - lane: setup
+    tag: "sub, combine, r4 = r1"
+    text: >-
+      r6 = 29 - 25 = 4, how far to shift the divisor up. The other two moves read the old
+      values: r1:0 = combine(r0, old r4) makes r1 = 100 (remainder so far) and r0 = 0
+      (quotient), while r4 = old r1 = 7. A three-way swap in one packet.
+    state: { r0: "0", r1: "100", r2: "25", r3: "29", r4: "7", r6: "4", LC0: "0", P0: "false" }
+    changed: [r0, r1, r4, r6]
+
+  - lane: setup
+    tag: "loop0, vlslw"
+    text: >-
+      loop0 sets SA0 = 0x20e64 and LC0 = 4. vlslw shifts both halves of r5:4 = 1:7 left by 4,
+      so r3 = 16 (the quotient bit) and r2 = 112 (the divisor lined up under it).
+    state: { r0: "0", r1: "100", r2: "112", r3: "16", r4: "7", r6: "4", LC0: "4", P0: "false" }
+    changed: [r2, r3, LC0]
+
+  - lane: loop
+    tag: "112 > 100"
+    text: >-
+      First trip. 112 is bigger than 100, so P0 is true and both predicated ops are skipped.
+      The shift runs anyway: r3:2 = 8:56. The clz trick guessed one bit too high, and the loop
+      just eats that.
+    state: { r0: "0", r1: "100", r2: "56", r3: "8", r4: "7", r6: "4", LC0: "3", P0: "true" }
+    changed: [r2, r3, LC0, P0]
+
+  - lane: loop
+    tag: "56 <= 100"
+    text: "56 fits. r1 = 100 - 56 = 44, r0 = 0 + 8 = 8. Shift to 4:28."
+    state: { r0: "8", r1: "44", r2: "28", r3: "4", r4: "7", r6: "4", LC0: "2", P0: "false" }
+    changed: [r0, r1, r2, r3, LC0, P0]
+
+  - lane: loop
+    tag: "28 <= 44"
+    text: "Fits again. r1 = 16, r0 = 12. Shift to 2:14."
+    state: { r0: "12", r1: "16", r2: "14", r3: "2", r4: "7", r6: "4", LC0: "1", P0: "false" }
+    changed: [r0, r1, r2, r3, LC0]
+
+  - lane: loop
+    tag: "14 <= 16"
+    text: >-
+      Fits. r1 = 2, r0 = 14. LC0 was 1 coming in, so :endloop0 falls through instead of
+      jumping back. QEMU leaves LC0 at 1, it doesn't count down to 0.
+    state: { r0: "14", r1: "2", r2: "7", r3: "1", r4: "7", r6: "4", LC0: "1", P0: "false" }
+    changed: [r0, r1, r2, r3]
+
+  - lane: tail
+    tag: "7 > 2, jumpr r31"
+    text: >-
+      The last bit (r3 = 1) is done outside the loop, with no shift and no remainder update
+      since nobody needs the remainder. 7 doesn't fit in 2, so no add. Return with r0 = 14.
+    state: { r0: "14", r1: "2", r2: "7", r3: "1", r4: "7", r6: "4", LC0: "1", P0: "true" }
+    changed: [P0]
