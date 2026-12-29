@@ -6,6 +6,9 @@ tags: [hexagon, bare-metal, crt0, linker-script, llvm, lld, qemu, boot]
 description: >-
   Bare-metal Hexagon on QEMU virt, from the reset vector to C main(): what crt0 has to do, a linker script, and what quietly breaks when you skip a step.
 widgets: true
+image:
+  path: /assets/img/posts/hexagon-reset-to-main/og.png
+  alt: "Reset-to-main timeline on QEMU virt, stopped at call main with PC 0x100 and SP 0x4338"
 ---
 
 ## TL;DR

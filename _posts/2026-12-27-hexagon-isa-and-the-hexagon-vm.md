@@ -7,6 +7,9 @@ description: >-
   The Qualcomm Hexagon ISA from the packet up (slots, .new forwarding, parse bits, hardware loops) and the Hexagon Virtual Machine guest interface.
 mermaid: true
 widgets: [hexagon]
+image:
+  path: /assets/img/posts/hexagon-isa-and-the-hexagon-vm/og.png
+  alt: "Encoding table for a few Hexagon packets from llvm-mc, parse bits highlighted"
 ---
 
 ## TL;DR

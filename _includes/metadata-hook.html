@@ -3,6 +3,7 @@
     widgets: true             -> core CSS/JS only (static diagrams, timeline widget, highlights)
     widgets: [hexagon, ...]   -> core + assets/js/widgets/<name>.js (+ assets/css/widgets/<name>.css if it exists)
 {%- endcomment -%}
+<link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}">
 {%- if page.widgets -%}
 <link rel="stylesheet" href="{{ '/assets/css/widgets.css' | relative_url }}">
 <script src="{{ '/assets/js/widgets/core.js' | relative_url }}" defer></script>

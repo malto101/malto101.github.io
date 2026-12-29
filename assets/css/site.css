@@ -1,0 +1,8 @@
+/*
+ * Post `image:` is only there for link previews (og:image / twitter:image).
+ * Chirpy also shows it as a banner on the post and a thumbnail on the home list,
+ * and the cards repeat the title, so hide both and let the home card text use the full width.
+ */
+.post-preview > .col-md-5:has(.preview-img) { display: none; }
+.post-preview > .col-md-7 { flex: 0 0 100%; max-width: 100%; width: 100%; }
+article .mt-3.mb-3:has(> .preview-img) { display: none; }

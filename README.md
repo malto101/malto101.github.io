@@ -13,7 +13,11 @@ GitHub Actions (`.github/workflows/pages-deploy.yml`) on every push to `main`.
 2. Fill in the front matter (`title`, `date`, `categories`, `tags`, `description`).
 3. Put images under `assets/img/posts/<slug>/` and reference them as
    `/assets/img/posts/<slug>/file.png`.
-4. Push to `main` and the site rebuilds in a minute or two.
+4. For link previews, add a 1200x630 card as `assets/img/posts/<slug>/og.png` and set
+   `image: {path: ..., alt: ...}`. It only shows up in og:image and twitter:image,
+   `assets/css/site.css` hides it on the site itself. Posts without one fall back to
+   `social_preview_image` (the GitHub avatar).
+5. Push to `main` and the site rebuilds in a minute or two.
 
 Unfinished posts can live in `_drafts/` (not published).
 Post ideas are tracked in `TODO.md` (excluded from the build).

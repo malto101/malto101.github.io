@@ -6,6 +6,9 @@ tags: [hexagon, isa, vliw, llvm, qemu, linux, zephyr, arm, riscv, xtensa]
 description: >-
   How Hexagon zero-overhead loops work: loop0/loop1, SA0/LC0, the loop-end parse bits, sp2loop0, who saves LC0, and how Arm, Xtensa and PowerPC compare.
 widgets: [hexagon]
+image:
+  path: /assets/img/posts/hexagon-hardware-loops/og.png
+  alt: "Encoding of a one-instruction packet ending in :endloop0, padded with a nop, from llvm-mc 22"
 ---
 
 ## TL;DR
