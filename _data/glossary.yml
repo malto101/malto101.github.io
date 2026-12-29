@@ -69,6 +69,7 @@ dot-new:
   match: [dot-new, .new]
   short: "Using a value produced earlier in the same packet, written `p0.new` or `r7.new`. The one exception to \"everyone reads before anyone writes\"."
   link: /posts/hexagon-isa-and-the-hexagon-vm/#packets-four-instructions-one-read-phase-one-write-phase
+  asm: [".new"]
 new-value-store:
   term: "new-value store"
   match: [new-value store, new-value stores]
@@ -148,6 +149,26 @@ caller-saved:
   term: "caller-saved"
   short: "A reg any function call is allowed to clobber. If the caller still needs the value after the call, saving it is the caller's problem."
   link: https://en.wikipedia.org/wiki/Calling_convention#Caller-saved_vs._callee-saved
+callee-saved:
+  term: "callee-saved"
+  short: "A reg a function must give back unchanged. If it wants to use one, it saves it first and restores it before returning. On Hexagon that's r16-r27."
+  link: https://en.wikipedia.org/wiki/Calling_convention#Caller-saved_vs._callee-saved
+register-pair:
+  term: "register pair"
+  match: [register pair, Pairs, pairs]
+  short: "Two 32-bit regs used as one 64-bit value, written high:low, like r1:0. memd loads and stores a pair in one go."
+allocframe:
+  term: "allocframe"
+  short: "Prologue in one instruction: push fp and lr, set fp, and move sp down by the frame size plus 8 (PRM §7.5)."
+  asm: [allocframe]
+dealloc-return:
+  term: "dealloc_return"
+  short: "Epilogue in one instruction: reload fp and lr from the frame, pop it and return."
+  asm: [dealloc_return]
+switch-handle:
+  term: "switch handle"
+  short: "Zephyr's opaque per-thread value for arch_switch(). Often just the saved stack pointer, sometimes a pointer into the thread struct."
+  link: https://github.com/zephyrproject-rtos/zephyr/blob/main/kernel/include/kernel_arch_interface.h
 clobber:
   term: "clobber list"
   match: [clobber list, clobbers]
@@ -171,11 +192,13 @@ loopn:
   match: [loop0, loop1, loopN, loopN(start, count)]
   short: "The setup instruction for a hardware loop. Sets SAn and LCn in one go (and clears USR.LPCFG). CR class, slot 3 only."
   link: /posts/hexagon-hardware-loops/#the-setup-instruction
+  asm: [loop0, loop1]
 endloop:
   term: ":endloop0"
   match: [":endloop0", ":endloop1", "endloop0", "endloop1", ":endloop"]
   short: "Not an instruction. It's the parse-bit pattern 10 in word 0 (loop 0) or word 1 (loop 1) of a loop's last packet."
   link: /posts/hexagon-hardware-loops/#where-endloop0-actually-lives
+  asm: [":endloop0", ":endloop1"]
 spnloop0:
   term: "spNloop0"
   match: [spNloop0, sp1loop0, sp2loop0, sp3loop0, "p3 = spNloop0(start, count)"]
@@ -198,6 +221,7 @@ ugp:
   term: "UGP"
   expand: "user general pointer"
   short: "A user-mode control reg the ABI uses as the thread pointer, i.e. where TLS lives."
+  asm: [ugp]
 tls:
   term: "TLS"
   expand: "thread-local storage"
@@ -220,6 +244,7 @@ ssr:
   term: "SSR"
   expand: "supervisor status register"
   short: "Holds the cause code of the last exception plus mode bits (user/guest/monitor, interrupts on/off)."
+  asm: [ssr]
 elr:
   term: "ELR"
   expand: "exception link register"
@@ -235,6 +260,87 @@ badva:
 cause-code:
   term: "cause code"
   short: "The number that says why an exception happened (TLB miss, misaligned access, illegal instruction...). Lives in SSR, and the HVM passes it to the guest in GSR."
+
+# ---------- Hexagon instructions ----------
+# `asm:` spellings are also marked inside code blocks tagged {: .asm}. `match: false` keeps
+# plain English words like "add" or "call" from being marked in prose.
+cl0:
+  term: "cl0"
+  asm: [cl0]
+  short: "Count leading zeros. `cl0(0)` is 32. It's what C compilers turn `__builtin_clz` into (PRM §11.10.2, XTYPE BIT)."
+clz:
+  term: "clz"
+  expand: "count leading zeros"
+  short: "How many 0 bits sit above the highest 1. `clz(1)` is 31. On Hexagon the instruction is `cl0`."
+  link: https://en.wikipedia.org/wiki/Find_first_set
+combine:
+  term: "combine"
+  asm: [combine]
+  short: "`r1:0 = combine(a, b)` builds a register pair, high word `a` and low word `b`, so `r1 = a` and `r0 = b` (PRM §11.1.2, ALU32 PERM)."
+vlslw:
+  term: "vlslw / vlsrw"
+  match: [vlslw, vlsrw]
+  asm: [vlslw, vlsrw, vaslw, vasrw]
+  short: "Shift both 32-bit words of a pair by the same amount. `l` = logical, `sl` = left, `sr` = right. With a register amount, a negative value shifts the other way (PRM §11.10.8, XTYPE SHIFT)."
+cmp:
+  term: "cmp.gt / cmp.gtu / cmp.eq"
+  match: [cmp.gt, cmp.gtu, cmp.eq]
+  asm: [cmp.gt, cmp.gtu, cmp.eq]
+  short: "Compare and write the answer to a predicate. `gt` is signed greater-than, `gtu` unsigned. `cmp.lt` is just the assembler writing `cmp.gt` with the operands swapped."
+tstbit:
+  term: "tstbit / setbit"
+  match: [tstbit, setbit]
+  asm: [tstbit, setbit, clrbit, togglebit]
+  short: "`p0 = tstbit(r2, #19)` sets `p0` if bit 19 of `r2` is 1. `setbit`/`clrbit` set or clear one bit in a register."
+mem:
+  term: "memw / memd"
+  match: [memw, memd, memh, memb, memub, memuh]
+  asm: [memw, memd, memh, memb, memub, memuh]
+  short: "Loads and stores. `w` = 32-bit word, `d` = 64-bit pair, `h` = half, `b` = byte (`u` = zero-extend). `r = memw(addr)` loads, `memw(addr) = r` stores, `memw(r2++#4)` bumps `r2` after."
+jumpr:
+  term: "jumpr"
+  asm: [jumpr]
+  short: "Jump to the address in a register. `jumpr r31` is return. `:nt` / `:t` on the end is a static hint, not taken / taken."
+jump:
+  term: "jump"
+  match: false
+  asm: [jump]
+  short: "Direct jump. `if (p0) jump` is a conditional branch. `:nt` / `:t` hint whether it's usually not taken / taken, and `##` gives it a full 32-bit target."
+call:
+  term: "call"
+  match: false
+  asm: [call, callr]
+  short: "Jump to a function and put the return address in `r31` (lr). It happens after the whole packet, so a packet can set up the args and call at once."
+alu:
+  term: "add / sub"
+  match: false
+  asm: [add, sub]
+  short: "Integer add and subtract. `r2 += add(r1,r0)` adds both into `r2`. `add(#x, asl(r3, #2))` shifts `r3` left by 2 first, handy for table indexing."
+logic:
+  term: "and / or / asl"
+  match: false
+  asm: [and, or, xor, asl, asr, lsr]
+  short: "Bitwise and/or/xor and shifts. `asl` = shift left, `asr` = arithmetic shift right, `lsr` = logical shift right. `and(r2, #0xff)` keeps the low byte."
+minmax:
+  term: "max / min"
+  match: false
+  asm: [max, min, maxu, minu]
+  short: "Signed maximum / minimum of two registers (`u` = unsigned). Often what a C `?:` turns into, no branch needed."
+nop:
+  term: "nop"
+  match: false
+  asm: [nop]
+  short: "Does nothing. In a listing they're usually padding to the next 16-byte boundary or filling out a packet."
+irp:
+  term: ".irp / .rept"
+  match: [.irp, .rept]
+  asm: [.irp, .rept, .endr]
+  short: "Assembler loops. `.rept 224` repeats the lines up to `.endr` 224 times. `.irp n, 0,1,2` repeats them once per value, with `\\n` standing for the value."
+p30:
+  term: "p3:0"
+  match: false
+  asm: ["p3:0"]
+  short: "All four predicate registers read or written as one 32-bit value, 8 bits each. A cheap way to save and restore them."
 
 # ---------- HVM ----------
 hvm:
@@ -265,9 +371,24 @@ trap0:
 trap1:
   term: "trap1"
   short: "The guest-to-VMM call instruction. HVM calls like vmrte or vmnewmap are trap1 with a number."
+  asm: [trap1]
 vmrte:
   term: "vmrte"
   short: "HVM call that returns from an event to the guest, like rte on real hardware. It restores PC and mode from the guest regs."
+vmsetie:
+  term: "vmsetie"
+  short: "HVM call (trap1 #3) that turns the guest's interrupts on or off. The new state goes in r0."
+sgp:
+  term: "SGP0"
+  expand: "supervisor general pointer"
+  match: [SGP0, sgp0, SGP]
+  short: "Scratch control regs only monitor mode can touch. minivm keeps the current vCPU's context pointer in SGP0."
+  asm: [sgp0]
+crswap:
+  term: "crswap"
+  short: "Swaps a general reg with SGP0 (or SGP1) in one instruction, so an exception handler gets a pointer without losing a reg."
+  link: https://github.com/qemu/qemu/blob/v11.1.4/target/hexagon/imported/system.idef
+  asm: [crswap]
 vmnewmap:
   term: "vmnewmap"
   match: [vmnewmap, vmclrmap]
@@ -466,6 +587,12 @@ double-exception:
 rte:
   term: "rte"
   short: "Return from exception: jump to ELR and clear SSR.EX in one go."
+  asm: [rte]
+relocation:
+  term: "relocation"
+  match: [relocation, relocations]
+  short: "A note in an object file saying 'patch this spot with symbol X's address at link time'. Until then the field is usually 0."
+  link: https://en.wikipedia.org/wiki/Relocation_(computing)
 lld:
   term: "lld"
   short: "LLVM's linker. Fast and mostly a drop-in for GNU ld, but its Hexagon port skips some relocations."

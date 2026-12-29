@@ -83,6 +83,11 @@ vliw:
 - Internal links (`/posts/...#anchor`) are fine, and they're dropped on their own page.
 - Quote `short:` values, since YAML chokes on `: ` inside them.
 - Opt a post out with `glossary: false`.
+- Instructions: add `asm: [cl0]` (mnemonic spellings) to an entry. Those match a whole
+  inline code span, and inside a fenced block tagged with `{: .asm}` on the line after the
+  closing fence, the first use of each one per block is marked (comments are skipped).
+  Use `match: false` for mnemonics that are English words (`add`, `call`) so prose
+  doesn't get marked.
 
 ## Local preview
 

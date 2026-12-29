@@ -4,6 +4,10 @@
  * or as the whole of an inline `code` span) it gets a dotted underline and a popover with
  * a one-line explanation and a "read more" link.
  *
+ * Entries with an `asm:` list are instruction mnemonics. They also match a whole inline
+ * `code` span, and inside code blocks tagged `{: .asm}` the first use of each one in the
+ * block gets marked, so you can hover an instruction right in a listing.
+ *
  * Opt a post out with `glossary: false` in its front matter.
  */
 (function () {
@@ -21,12 +25,19 @@
     /* every spelling -> entry, longest spelling first so "hardware loop" beats "loop" */
     var byText = {};
     var words = [];
+    var asmBy = {};
+    var asmWords = [];
     Object.keys(entries).forEach(function (id) {
       var e = entries[id];
       e.id = id;
-      (e.match || [e.term]).forEach(function (m) {
+      if (e.match !== false) (e.match || [e.term]).forEach(function (m) {
         byText[m] = e;
         words.push(m);
+      });
+      (e.asm || []).forEach(function (m) {
+        asmBy[m] = e;
+        asmWords.push(m);
+        if (!byText[m]) byText[m] = e;
       });
     });
     if (!words.length) return;
@@ -70,6 +81,54 @@
       }
       wrapText(t.node);
     });
+
+    markListings();
+
+    /* code blocks tagged {: .asm }: first use of each mnemonic per block */
+    function markListings() {
+      if (!asmWords.length) return;
+      asmWords.sort(function (a, b) { return b.length - a.length; });
+      var plain = asmWords.filter(function (w) { return /^\w/.test(w); });
+      var other = asmWords.filter(function (w) { return !/^\w/.test(w); });
+      var alts = [];
+      /* a mnemonic can't follow a letter or a dot (labels like .Lft1_rte), ".new" and
+         ":endloop0" can follow anything */
+      if (plain.length) alts.push('(?<![\\w.])(?:' + plain.map(esc).join('|') + ')');
+      if (other.length) alts.push('(?:' + other.map(esc).join('|') + ')');
+      var asmRe = new RegExp('(?:' + alts.join('|') + ')(?!\\w)', 'g');
+
+      root.querySelectorAll('.asm pre').forEach(function (pre) {
+        var seen = {};
+        var nodes = [];
+        var tw = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT);
+        for (var t = tw.nextNode(); t; t = tw.nextNode()) nodes.push(t);
+        nodes.forEach(function (node) {
+          var hits = [];
+          var m;
+          /* leave comments alone, "and" in a comment is just English */
+          var skip = [];
+          var cre = /\/\*[\s\S]*?(\*\/|$)|\/\/.*/g;
+          while ((m = cre.exec(node.nodeValue))) skip.push([m.index, m.index + m[0].length]);
+          asmRe.lastIndex = 0;
+          while ((m = asmRe.exec(node.nodeValue))) {
+            var at = m.index;
+            if (skip.some(function (r) { return at >= r[0] && at < r[1]; })) continue;
+            var e = asmBy[m[0]];
+            if (seen[e.id]) continue;
+            seen[e.id] = true;
+            hits.push([m.index, m[0].length, e]);
+          }
+          /* split from the back so earlier offsets stay valid */
+          for (var i = hits.length - 1; i >= 0; i--) {
+            var hit = node.splitText(hits[i][0]);
+            hit.splitText(hits[i][1]);
+            var w = mark(hits[i][2]);
+            hit.parentNode.insertBefore(w, hit);
+            w.appendChild(hit);
+          }
+        });
+      });
+    }
 
     /* wrap the first unused term in a text node, then keep scanning what's left of it */
     function wrapText(node) {
