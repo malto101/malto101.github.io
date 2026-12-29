@@ -3,7 +3,8 @@ title: "Hello, world (from lower in the stack)"
 date: 2026-12-27 17:00:00 +0530
 categories: [Meta]
 tags: [meta, zephyr, hexagon]
-description: What this blog is for and what to expect from it.
+description: >-
+  What this blog is for: hands-on notes on Zephyr, Qualcomm Hexagon, LLVM toolchains and board bring-up, and what to expect from the posts.
 pin: true
 ---
 

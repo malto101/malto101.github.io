@@ -1,12 +1,10 @@
 ---
-title: "Hexagon, from the packet up: the ISA and the Hexagon Virtual Machine"
+title: "Hexagon ISA and the Hexagon Virtual Machine"
 date: 2026-12-27 12:00:00 +0530
 categories: [Hexagon, Architecture]
 tags: [hexagon, isa, vliw, hvm, virtualization, qemu, linux]
 description: >-
-  A tour of the Qualcomm Hexagon ISA (packets, slots, .new forwarding, parse bits,
-  hardware loops) and of the Hexagon Virtual Machine, the trap1 interface that guest
-  operating systems run on top of.
+  The Qualcomm Hexagon ISA from the packet up (slots, .new forwarding, parse bits, hardware loops) and the Hexagon Virtual Machine guest interface.
 mermaid: true
 widgets: [hexagon]
 ---

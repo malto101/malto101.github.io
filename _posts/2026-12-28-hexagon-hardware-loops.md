@@ -1,12 +1,10 @@
 ---
-title: "Hexagon hardware loops: loop0, LC0, and who has to save them"
+title: "Hexagon hardware loops: loop0, LC0 and who saves them"
 date: 2026-12-28 12:00:00 +0530
 categories: [Hexagon, Architecture]
 tags: [hexagon, isa, vliw, llvm, qemu, linux, zephyr, arm, riscv, xtensa]
 description: >-
-  How Hexagon's zero-overhead loops actually work: loop0/loop1, SA/LC, the loop-end
-  flag hiding in the parse bits, sp2loop0 and P3, who has to save LC0, and how Arm,
-  Xtensa, PowerPC and RISC-V do the same job.
+  How Hexagon zero-overhead loops work: loop0/loop1, SA0/LC0, the loop-end parse bits, sp2loop0, who saves LC0, and how Arm, Xtensa and PowerPC compare.
 widgets: [hexagon]
 ---
 

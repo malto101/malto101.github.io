@@ -1,12 +1,10 @@
 ---
-title: "Hexagon from reset to main: the smallest crt0 that works"
+title: "Hexagon from reset to main: a minimal crt0"
 date: 2026-12-29 12:00:00 +0530
 categories: [Hexagon, Bring-up]
 tags: [hexagon, bare-metal, crt0, linker-script, llvm, lld, qemu, boot]
 description: >-
-  Bare-metal Hexagon on QEMU's virt machine, from the reset vector to a C main(): what
-  the core looks like at reset, the five things crt0 has to do, a linker script, and
-  what breaks (quietly) when you skip each one.
+  Bare-metal Hexagon on QEMU virt, from the reset vector to C main(): what crt0 has to do, a linker script, and what quietly breaks when you skip a step.
 widgets: true
 ---
 
