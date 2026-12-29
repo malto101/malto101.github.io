@@ -132,7 +132,7 @@ comments:
     repo: malto101/malto101.github.io # <gh-username>/<repo>
     repo_id: R_kgDOWjkAOg
     category: Announcements
-    category_id: # TODO: fill in once Discussions is on (see giscus.app)
+    category_id: DIC_kwDOWjkAOs4DOqyR
     mapping: pathname # optional, default to 'pathname'
     strict: # optional, default to '0'
     input_position: # optional, default to 'bottom'
