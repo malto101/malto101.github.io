@@ -534,7 +534,7 @@ riscv:
   link: https://en.wikipedia.org/wiki/RISC-V
 out-of-order:
   term: "out-of-order"
-  short: "Cores that reorder instructions at run time to hide latency. They predict loop branches well enough that hardware loops don't buy much."
+  short: "Cores that reorder one thread's instructions at run time to hide latency, e.g. run later independent work while a load waits on memory. Big Arm and x86 cores do it, and their branch predictors make loop branches basically free."
   link: https://en.wikipedia.org/wiki/Out-of-order_execution
 
 # ---------- bare-metal boot ----------
@@ -597,3 +597,103 @@ lld:
   term: "lld"
   short: "LLVM's linker. Fast and mostly a drop-in for GNU ld, but its Hexagon port skips some relocations."
   link: https://lld.llvm.org/
+
+# ---------- threads and latency hiding ----------
+barrel:
+  term: "barrel processor"
+  match: [barrel processor, barrel]
+  short: "A core that switches to the next hardware thread every cycle, round-robin. With as many threads as pipeline stages, a thread never waits on its own results."
+  link: https://en.wikipedia.org/wiki/Barrel_processor
+imt:
+  term: "IMT"
+  expand: "interleaved multithreading"
+  short: "Hexagon V1–V4's barrel scheme: each cycle belongs to the next thread in strict rotation, whether that thread can use it or not."
+dmt:
+  term: "DMT"
+  expand: "dynamic multithreading"
+  short: "V5's tweak to IMT: skip threads that are stalled on an L2 miss, waiting or off, and let packets of simple ops finish in 2 cycles."
+smt:
+  term: "SMT"
+  expand: "simultaneous multithreading"
+  short: "Packets (or instructions) from more than one thread issue in the same cycle. Intel calls its version Hyper-Threading."
+  link: https://en.wikipedia.org/wiki/Simultaneous_multithreading
+reorder-buffer:
+  term: "reorder buffer"
+  short: "The out-of-order core's queue of in-flight instructions. They finish in any order but retire from it in program order, so exceptions still look precise."
+  link: https://en.wikipedia.org/wiki/Re-order_buffer
+register-renaming:
+  term: "register renaming"
+  short: "Mapping architectural regs onto a bigger physical reg file so two unrelated writes to `r0` don't have to wait on each other. Needed for out-of-order."
+  link: https://en.wikipedia.org/wiki/Register_renaming
+micro-op-buffer:
+  term: "MicroOpBufferSize"
+  match: [MicroOpBufferSize]
+  short: "LLVM scheduling model field for how many micro-ops the core can buffer and reorder. 0 means in-order."
+  link: https://github.com/llvm/llvm-project/blob/llvmorg-22.1.8/llvm/include/llvm/MC/MCSchedule.h#L276-L288
+interlock:
+  term: "interlock"
+  match: [interlock, interlocks]
+  short: "Hardware that stalls an instruction until the reg it reads is ready. Without it the compiler has to space dependent instructions out itself."
+  link: https://en.wikipedia.org/wiki/Pipeline_stall
+forwarding:
+  term: "forwarding"
+  match: [forwarding, bypass]
+  short: "Wiring a result straight from an execute stage into the next instruction's inputs, so it doesn't wait for the reg file write."
+  link: https://en.wikipedia.org/wiki/Operand_forwarding
+replay:
+  term: "replay"
+  match: [replay, replays, replaying]
+  short: "When a packet hits a conflict (bank conflict, miss, ...) the core throws it away and issues it again later, no reordering needed."
+oryon:
+  term: "Oryon"
+  short: "Qualcomm's own Arm CPU core, used in Snapdragon X Elite laptops. Very wide and out-of-order."
+  link: https://en.wikipedia.org/wiki/Qualcomm_Oryon
+coremark:
+  term: "CoreMark"
+  short: "EEMBC's small single-threaded CPU benchmark (lists, matrices, state machines, CRC). Popular for embedded cores."
+  link: https://www.eembc.org/coremark/
+htid:
+  term: "htid"
+  match: [htid]
+  short: "Control reg holding the current hardware thread's number. The only thing that tells otherwise identical threads apart."
+start-stop:
+  term: "start / stop"
+  match: ["start(#0xe)"]
+  short: "Supervisor-only instructions. `start(Rs)` wakes every thread whose bit is set in Rs at the reset vector, `stop(Rs)` turns the current thread off."
+dcfetch:
+  term: "dcfetch / l2fetch"
+  match: [dcfetch, l2fetch]
+  short: "Prefetch hints. `dcfetch` pulls one line into the L1D, `l2fetch` pulls a whole strided 2D box into the L2. Neither stalls the thread."
+tcm:
+  term: "TCM"
+  expand: "tightly coupled memory"
+  match: [TCM, VTCM]
+  short: "On-chip SRAM mapped at fixed addresses, with fixed latency and no cache misses. VTCM is the big one HVX reads and writes."
+  link: https://en.wikipedia.org/wiki/Scratchpad_memory
+hvx:
+  term: "HVX"
+  expand: "Hexagon Vector eXtensions"
+  short: "Hexagon's wide SIMD unit, 1024-bit vectors in a separate reg file. Only some threads can hold an HVX context at a time."
+fastrpc:
+  term: "FastRPC"
+  short: "Qualcomm's RPC layer for calling a function on the DSP from the Arm side. Each session gets its own process and threads on the DSP."
+tage:
+  term: "TAGE"
+  expand: "TAgged GEometric history length"
+  short: "A branch predictor family that keeps several tables indexed by longer and longer slices of branch history, and trusts the longest one that hits. What most big CPUs use these days."
+  link: https://en.wikipedia.org/wiki/Branch_predictor#TAGE
+mttcg:
+  term: "MTTCG"
+  expand: "multi-threaded TCG"
+  short: "QEMU running each emulated CPU on its own host thread instead of taking turns on one. Faster, and the guest's threads race for real."
+  link: https://www.qemu.org/docs/master/devel/multi-thread-tcg.html
+llvm-mca:
+  term: llvm-mca
+  expand: LLVM machine code analyzer
+  match: [llvm-mca]
+  short: "Feeds asm through one of LLVM's CPU scheduling models and tells you how many cycles it thinks it takes. It's the compiler's cost model, not a real simulator, and it assumes every load hits the cache."
+  link: https://llvm.org/docs/CommandGuide/llvm-mca.html
+cortex-a55:
+  term: Cortex-A55
+  match: [Cortex-A55]
+  short: "Arm's small in-order core, the little cluster in a lot of phones. Dual issue, no reordering."
