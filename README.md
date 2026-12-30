@@ -59,7 +59,7 @@ widgets: true            # core only; or [hexagon] to also load assets/js/widget
   `render(i)` as a pure function of the step index, and use only `w-*` classes. Add it
   to the gallery.
 - **Static diagrams:** prefer Mermaid (`mermaid: true`). For bit fields and legends use
-  `w-hl w-hl-{blue,green,amber,purple,red}` inside a `w-table-wrap` / `table.w-compact`.
+  `w-hl w-hl-{blue,green,amber,purple,red}` inside a `w-table-wrap` / `table.w-compact` (add `w-tight` for wide cycle grids).
 - Colours: blue = active/source, green = ok/written, amber = changed/warning,
   red = error, purple = extra category. Use the `--w-*` variables, not raw hex.
 

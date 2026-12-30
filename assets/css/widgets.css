@@ -260,6 +260,7 @@
 .w-table-wrap { overflow-x: auto; margin: 1rem 0; }
 table.w-compact { font-size: 0.78rem; }
 table.w-compact td, table.w-compact th { padding: 0.25rem 0.5rem; }
+table.w-compact.w-tight td, table.w-compact.w-tight th { padding: 0.25rem 0.3rem; text-align: center; }
 .w-nowrap { white-space: nowrap; }
 .w-legend { font-size: 0.85rem; margin-top: 0.5rem; }
 

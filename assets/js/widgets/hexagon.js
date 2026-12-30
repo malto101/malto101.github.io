@@ -4,6 +4,7 @@
  *   hexagon-slots   what fits in a packet, with real llvm-mc errors
  *   hexagon-hwloop  a loop0 / sp2loop0 loop run packet by packet (SA0, LC0, P3, USR.LPCFG)
  *   hexagon-loopend where :endloop0 / :endloop1 live in the parse bits, with real encodings
+ *   hexagon-barrel  IMT vs DMT thread scheduling, cycle by cycle (toy model, see the comment there)
  * The HVM syscall walk-through is the generic `timeline` widget fed from
  * _data/widgets/hvm-syscall.yml.
  */
@@ -517,4 +518,151 @@
 
     render();
   });
+  /* ------------------------------------------------------------------ */
+  /* Barrel threads: IMT (V1-V4) vs DMT (V5), cycle by cycle             */
+  /* ------------------------------------------------------------------ */
+
+  /*
+   * Toy model of the scheduling described in Codrescu, Hot Chips 2013 (slides 12-13) and
+   * Gwennap, Microprocessor Report Aug 2013. Not a simulation of real silicon.
+   *   - 3 threads, one packet issued per cycle at most
+   *   - a packet takes `lat` cycles (3, or 2 for "simple" packets) before the same thread
+   *     can issue again, plus `miss` extra cycles if its load misses
+   *   - IMT: cycle c belongs to thread c % 3, if it isn't ready the slot is wasted
+   *   - DMT: the next ready thread in round-robin order gets the cycle
+   */
+  function pk(prefix, lats, misses) {
+    return lats.map(function (l, i) { return { n: prefix + (i + 1), lat: l, miss: (misses && misses[i]) || 0 }; });
+  }
+  var BARREL_PROGS = [
+    pk('a', [3, 2, 2, 2, 2, 3]),
+    pk('b', [3, 3, 3, 3], [0, 8]),
+    pk('c', [3, 2, 2, 2, 3, 2])
+  ];
+  var BARREL_MODES = {
+    imt3: { label: 'IMT, 3 threads', dmt: false, threads: 3 },
+    dmt3: { label: 'DMT, 3 threads', dmt: true, threads: 3 },
+    imt1: { label: 'IMT, 1 thread', dmt: false, threads: 1 },
+    dmt1: { label: 'DMT, 1 thread', dmt: true, threads: 1 }
+  };
+
+  function barrelTrace(mode) {
+    var progs = BARREL_PROGS.slice(0, mode.threads);
+    var T = progs.length;
+    var pc = progs.map(function () { return 0; });
+    var readyAt = progs.map(function () { return 0; });
+    var missUntil = progs.map(function () { return -1; });
+    var doneAt = progs.map(function () { return null; });
+    var cells = [];
+    var notes = [];
+    var last = -1;
+    var empty = 0;
+    for (var c = 0; c < 60 && pc.some(function (p, t) { return p < progs[t].length; }); c++) {
+      var pick = -1;
+      if (!mode.dmt) {
+        var own = c % 3;
+        if (own < T && pc[own] < progs[own].length && readyAt[own] <= c) pick = own;
+      } else {
+        for (var k = 1; k <= T; k++) {
+          var t = (last + k) % T;
+          if (pc[t] < progs[t].length && readyAt[t] <= c) { pick = t; break; }
+        }
+      }
+      var col = [];
+      var why = [];
+      for (var t2 = 0; t2 < T; t2++) {
+        if (t2 === pick) {
+          var p = progs[t2][pc[t2]];
+          col.push({ k: p.lat === 2 ? 'fast' : 'pkt', s: p.n });
+        } else if (pc[t2] >= progs[t2].length) {
+          col.push({ k: 'done', s: '' });
+        } else if (c < missUntil[t2]) {
+          col.push({ k: 'miss', s: 'm' });
+          why.push('T' + t2 + ' is waiting on a cache miss');
+        } else {
+          col.push({ k: 'idle', s: '\u00b7' });
+          if (readyAt[t2] > c) why.push('T' + t2 + '\'s last packet is still in flight');
+          else if (!mode.dmt && c % 3 !== t2) why.push('T' + t2 + ' is ready but it isn\'t its turn');
+        }
+      }
+      var note = 'Cycle ' + (c + 1) + ': ';
+      if (pick >= 0) {
+        var q = progs[pick][pc[pick]];
+        note += 'T' + pick + ' issues ' + q.n + (q.lat === 2 ? ' (a 2-cycle packet)' : '') + '.';
+        if (q.miss) note += ' Its load misses, so T' + pick + ' is out for ' + q.miss + ' extra cycles.';
+        readyAt[pick] = c + q.lat + q.miss;
+        if (q.miss) missUntil[pick] = c + q.lat + q.miss;
+        pc[pick]++;
+        if (pc[pick] === progs[pick].length) doneAt[pick] = c + 1;
+        last = pick;
+      } else {
+        empty++;
+        note += 'nothing issues, the cycle is wasted.';
+        if (!mode.dmt && c % 3 >= T) why.unshift('this slot belongs to a thread that isn\'t running');
+        else if (!mode.dmt) why.unshift('this slot belongs to T' + (c % 3));
+      }
+      if (why.length) note += ' (' + why.join(', ') + '.)';
+      cells.push(col);
+      notes.push({ text: note, empty: empty, done: doneAt.slice() });
+    }
+    return { T: T, cells: cells, notes: notes };
+  }
+
+  W.register('hexagon-barrel', function (root) {
+    var key = 'imt3';
+    var tr = barrelTrace(BARREL_MODES[key]);
+    var tabs = W.tabs(Object.keys(BARREL_MODES).map(function (k) { return [k, BARREL_MODES[k].label]; }),
+      function (k) { key = k; tr = barrelTrace(BARREL_MODES[k]); ctl.reset(); });
+    var wrap = h('div', 'w-table-wrap');
+    var stats = h('div', 'w-kv');
+    stats.style.setProperty('--kv-min', '7.5rem');
+    var note = h('p', 'w-note');
+    var legend = h('p', 'w-legend');
+    W.append(legend, [h('span', 'w-hl w-hl-blue', 'a1'), document.createTextNode(' 3-cycle packet  '),
+      h('span', 'w-hl w-hl-green', 'a2'), document.createTextNode(' 2-cycle packet  '),
+      h('span', 'w-hl w-hl-amber', 'm'), document.createTextNode(' waiting on memory  '),
+      document.createTextNode('\u00b7 no issue')]);
+    var ctl = W.stepper({ last: function () { return tr.cells.length; }, back: true, reset: true,
+      interval: 700, render: render });
+    W.append(root, [tabs.el, wrap, ctl.el, note, stats, legend]);
+
+    var HL = { pkt: 'w-hl w-hl-blue', fast: 'w-hl w-hl-green', miss: 'w-hl w-hl-amber' };
+
+    function render(i) {
+      tabs.set(key);
+      var n = tr.cells.length;
+      var table = h('table', 'w-compact w-tight');
+      var head = table.appendChild(h('thead')).appendChild(h('tr'));
+      head.appendChild(h('th', null, 'cycle'));
+      for (var c = 0; c < n; c++) {
+        var th = head.appendChild(h('th', 'w-nowrap'));
+        if (c === i - 1) th.appendChild(h('span', 'w-hl w-hl-purple', String(c + 1)));
+        else th.textContent = String(c + 1);
+      }
+      var body = table.appendChild(h('tbody'));
+      for (var t = 0; t < tr.T; t++) {
+        var row = body.appendChild(h('tr'));
+        row.appendChild(h('th', null, 'T' + t));
+        for (var c2 = 0; c2 < n; c2++) {
+          var td = row.appendChild(h('td', 'w-nowrap'));
+          if (c2 >= i) continue;
+          var cell = tr.cells[c2][t];
+          if (HL[cell.k]) td.appendChild(h('code', HL[cell.k], cell.s));
+          else td.textContent = cell.s;
+        }
+      }
+      wrap.textContent = '';
+      wrap.appendChild(table);
+      var f = i ? tr.notes[i - 1] : { text: '', empty: 0, done: [] };
+      note.textContent = i ? f.text : 'Step through the cycles. Each column is one clock, each row a hardware thread.';
+      var rows = [['cycle', String(i)], ['wasted', String(f.empty)]];
+      for (var t2 = 0; t2 < tr.T; t2++) {
+        rows.push(['T' + t2 + ' done', f.done[t2] ? String(f.done[t2]) : '\u2026', f.done[t2] ? 'is-dst' : '']);
+      }
+      W.kv(stats, rows);
+    }
+
+    ctl.go(0);
+  });
+
 })(window.Widgets);

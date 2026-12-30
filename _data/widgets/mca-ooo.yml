@@ -1,0 +1,34 @@
+# llvm-mca 22.1.8 timelines for the same 8 instructions, generated from the raw output.
+# Regenerate: llvm-mca -mtriple=aarch64 -mcpu=<cpu> -iterations=1 -timeline k.s
+# rows are the timeline lines exactly as llvm-mca printed them (tabs turned into spaces).
+cores:
+  - key: a55
+    cpu: cortex-a55
+    label: "In-order: Cortex-A55"
+    kind: in-order
+    cycles: 24
+    dispatch: 2
+    rows:
+      - "[0,0]     DeeeE.    .    .    .  .   ldr x1, [x0, x16]"
+      - "[0,1]     .   DeeeeeeeE  .    .  .   sdiv x2, x1, x3"
+      - "[0,2]     .    .    DeeE .    .  .   add x4, x2, #1"
+      - "[0,3]     .    .    DeeeE.    .  .   mul x5, x5, x6"
+      - "[0,4]     .    .    .  DeeeE  .  .   mul x5, x5, x6"
+      - "[0,5]     .    .    .    .DeeeE  .   mul x5, x5, x6"
+      - "[0,6]     .    .    .    .   DeeeE   mul x5, x5, x6"
+      - "[0,7]     .    .    .    .    DeeE   add x7, x8, #1"
+  - key: oryon
+    cpu: oryon-1
+    label: "Out-of-order: Oryon"
+    kind: out-of-order
+    cycles: 17
+    dispatch: 14
+    rows:
+      - "[0,0]     DeeeeER   .    ..   ldr x1, [x0, x16]"
+      - "[0,1]     D====eeeeeeeeeER.   sdiv x2, x1, x3"
+      - "[0,2]     D=============eER   add x4, x2, #1"
+      - "[0,3]     DeeeE-----------R   mul x5, x5, x6"
+      - "[0,4]     D===eeeE--------R   mul x5, x5, x6"
+      - "[0,5]     D======eeeE-----R   mul x5, x5, x6"
+      - "[0,6]     D=========eeeE--R   mul x5, x5, x6"
+      - "[0,7]     DeE-------------R   add x7, x8, #1"

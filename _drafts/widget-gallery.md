@@ -6,7 +6,7 @@ date: 2026-12-27 00:00:00 +0530
 categories: [Meta]
 tags: [meta]
 description: Every shared widget, diagram block and highlight in one place.
-widgets: [hexagon]
+widgets: [hexagon, cpu]
 ---
 
 Everything here comes from `assets/css/widgets.css` and `assets/js/widgets/core.js`.
@@ -37,6 +37,10 @@ Topic modules (here `hexagon`) are listed in front matter.
 {% include widget.html name="hexagon-hwloop" caption="`hexagon-hwloop` (uses `W.listing`)" %}
 
 {% include widget.html name="hexagon-loopend" caption="`hexagon-loopend`" %}
+
+{% include widget.html name="hexagon-barrel" caption="`hexagon-barrel`" %}
+
+{% include widget.html name="cpu-mca" data="mca-ooo" caption="`cpu-mca` (from `assets/js/widgets/cpu.js`, data in `_data/widgets/mca-ooo.yml`)" %}
 
 ## Static blocks (no JS needed)
 
