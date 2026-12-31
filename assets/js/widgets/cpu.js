@@ -2,8 +2,10 @@
  * Generic CPU widgets. Needs core.js (window.Widgets) and assets/css/widgets.css.
  *   cpu-mca  llvm-mca -timeline output for the same code on several cores, cycle by cycle.
  *            Config comes from _data/widgets/<name>.yml: cores[] with key, cpu, label,
- *            cycles and rows, where rows are the timeline lines exactly as llvm-mca
- *            printed them. Nothing is simulated here, it only replays those strings.
+ *            cycles and rows of { cells, asm }. cells holds one llvm-mca timeline letter
+ *            per cycle, with blanks written as "." (the production build collapses runs of
+ *            spaces, so raw llvm-mca lines can't go in as they are). Nothing is simulated
+ *            here, it only replays those strings.
  */
 (function (W) {
   'use strict';
@@ -20,10 +22,8 @@
     'R': ['w-hl w-hl-purple', 'retired']
   };
 
-  /* "[0,3]     DeeeE-----------R   mul x5, x5, x6" -> { cells: "DeeeE---...R", asm: "mul x5, x5, x6" } */
-  function parseRow(line, cycles) {
-    var start = line.indexOf(']') + 6;
-    return { cells: line.substr(start, cycles), asm: line.substr(start + cycles).trim() };
+  function parseRow(r, cycles) {
+    return { cells: String(r.cells).slice(0, cycles), asm: String(r.asm) };
   }
 
   W.register('cpu-mca', function (root, cfg) {
