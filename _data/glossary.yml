@@ -697,3 +697,46 @@ cortex-a55:
   term: Cortex-A55
   match: [Cortex-A55]
   short: "Arm's small in-order core, the little cluster in a lot of phones. Dual issue, no reordering."
+
+# ---------- offload / FastRPC ----------
+gpucc:
+  term: gpucc
+  short: "Google's CUDA compiler built on clang/LLVM, which became clang's own CUDA support. One source file, the compiler splits it into host and GPU halves."
+  link: https://llvm.org/docs/CompileCudaWithLLVM.html
+cdsp:
+  term: CDSP
+  expand: compute DSP
+  match: [CDSP, CDSP0, CDSP1]
+  short: "The Hexagon instance on a Snapdragon meant for general compute and ML, the one with HVX. Some chips have two (CDSP0, CDSP1)."
+qurt:
+  term: QuRT
+  short: "Qualcomm's RTOS that runs on the Hexagon DSPs. FastRPC code runs in a QuRT user process on top of it."
+user-pd:
+  term: user PD
+  expand: user protection domain
+  match: [user PD]
+  short: "A sandboxed process on the DSP. Each FastRPC session gets one, so if your code crashes it only kills that PD, not the whole DSP."
+skel:
+  term: "stub / skel"
+  match: [stub, skel]
+  short: "The two halves of the FastRPC glue. The stub runs on the Arm side and packs the arguments, the skel runs on the DSP and unpacks them and calls your function."
+qaic:
+  term: qaic
+  match: [qaic]
+  short: "The Hexagon SDK's IDL compiler. Turns an `.idl` interface into FastRPC stub and skel C code. Only ships with the SDK."
+libtooling:
+  term: LibTooling
+  short: "Clang's C++ library for writing standalone tools that parse real C/C++ into a full AST, the same one the compiler uses."
+  link: https://clang.llvm.org/docs/LibTooling.html
+rpcmem:
+  term: rpcmem
+  match: [rpcmem, dmabuf]
+  short: "Memory allocated so the DSP can map it directly (dmabuf under the hood). FastRPC skips the copy for buffers that live in it."
+dcvs:
+  term: DCVS
+  expand: dynamic clock and voltage scaling
+  short: "The governor that picks the DSP clock based on load. You can vote for a level with `HAP_power_set`, otherwise it decides on its own."
+cortex-a78c:
+  term: Cortex-A78C
+  match: [Cortex-A78C, A78C]
+  short: "Arm's big out-of-order core, the 'C' variant built for laptops and automotive. The application cores on the IQ-9075."
