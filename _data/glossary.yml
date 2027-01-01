@@ -740,3 +740,64 @@ cortex-a78c:
   term: Cortex-A78C
   match: [Cortex-A78C, A78C]
   short: "Arm's big out-of-order core, the 'C' variant built for laptops and automotive. The application cores on the IQ-9075."
+
+# ---------- Zephyr porting ----------
+h2:
+  term: "H2"
+  expand: "Hexagon hypervisor"
+  match: [H2]
+  short: "Qualcomm's open-source hypervisor for Hexagon that implements the HVM interface. On `qemu_hexagon` it boots first (as `loadlinux`) and Zephyr runs as its guest."
+  link: https://github.com/qualcomm/hexagon-hypervisor
+kconfig:
+  term: "Kconfig"
+  short: "The config language Zephyr borrowed from Linux. `CONFIG_*` options, defaults, and `select` lines that switch other options on."
+  link: https://docs.zephyrproject.org/latest/build/kconfig/index.html
+devicetree:
+  term: "devicetree"
+  match: [devicetree, DTS]
+  short: "A text description of the hardware (memory, UARTs, IRQs) that Zephyr turns into C macros at build time, so drivers don't hardcode addresses."
+  link: https://docs.zephyrproject.org/latest/build/dts/index.html
+twister:
+  term: "twister"
+  short: "Zephyr's test runner. It builds every test scenario for a board, runs them (here on QEMU) and collects pass/fail per test case."
+  link: https://docs.zephyrproject.org/latest/develop/test/twister.html
+use-switch:
+  term: "USE_SWITCH"
+  match: [USE_SWITCH, CONFIG_USE_SWITCH]
+  short: "The Kconfig that makes the kernel use `arch_switch()` for context switches, the newer model and the only one that works with SMP."
+  link: https://github.com/zephyrproject-rtos/zephyr/blob/main/doc/hardware/porting/arch.rst
+next-switch-handle:
+  term: "z_get_next_switch_handle()"
+  match: [z_get_next_switch_handle, "z_get_next_switch_handle()"]
+  short: "Kernel function the arch calls at interrupt exit. Returns the switch handle of the thread that should run next, or NULL if the current one keeps going."
+  link: https://github.com/zephyrproject-rtos/zephyr/blob/main/kernel/sched.c
+gen-isr-tables:
+  term: "GEN_ISR_TABLES"
+  match: [GEN_ISR_TABLES, CONFIG_GEN_ISR_TABLES, GEN_IRQ_VECTOR_TABLE]
+  short: "Zephyr builds the IRQ-number to ISR table at link time from all the `IRQ_CONNECT()`s, so the arch's dispatcher is just a table lookup."
+  link: https://docs.zephyrproject.org/latest/kernel/services/interrupts.html
+z-cstart:
+  term: "z_cstart()"
+  match: [z_cstart, "z_cstart()"]
+  short: "The kernel's C entry point. Runs init levels, sets up the main and idle threads and switches to main. Never returns."
+  link: https://github.com/zephyrproject-rtos/zephyr/blob/main/kernel/init.c
+z-prep-c:
+  term: "z_prep_c()"
+  match: [z_prep_c, "z_prep_c()"]
+  short: "The arch's last bit of setup before the kernel takes over, called from the reset asm. Usually TLS, caches, maybe the FPU, then `z_cstart()`."
+offsets-c:
+  term: "offsets.c"
+  short: "A C file of `GEN_OFFSET_SYM()` lines that the build compiles into a header of struct offsets, so asm can say `#_thread_offset_to_callee_saved`."
+  link: https://github.com/zephyrproject-rtos/zephyr/blob/main/arch/common/include/gen_offset.h
+vmsetvec:
+  term: "vmsetvec"
+  short: "HVM call (trap1 #2) that registers the guest's event vector table, i.e. sets GEVB."
+vmintop:
+  term: "vmintop"
+  short: "HVM call (trap1 #5) for the virtual interrupt controller: enable, disable, post, etc. Under H2 the IRQ ack is `vmintop globen`."
+vmwait:
+  term: "vmwait"
+  short: "HVM call (trap1 #16) that parks the vCPU until an interrupt is pending. It wakes even if the guest has interrupts disabled."
+vmtimerop:
+  term: "vmtimerop"
+  short: "HVM call (trap1 #24) for the hypervisor timer: get the frequency and resolution, program a deadline."

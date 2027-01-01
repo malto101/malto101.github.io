@@ -8,9 +8,9 @@ Not published: `TODO.md` is in `exclude:` in `_config.yml`. Move an idea to `_dr
 - [ ] **A Zephyr context switch on Hexagon, packet by packet**: walk the real entry/exit
   assembly with the `timeline` and `listing` widgets. Follows on from the HVM and
   hardware-loop posts (what's saved where, why `arch_switch` skips `LC0`).
-- [ ] **Porting Zephyr to a new architecture, the minimum set**: what `arch/` must
+- [x] **Porting Zephyr to a new architecture, the minimum set**: what `arch/` must
   provide (`arch_switch`, IRQ entry, timer, TLS, fatal) and the order to bring them
-  up. Possible series.
+  up. Possible series (`_posts/2026-12-31-porting-zephyr-to-a-new-arch-the-minimum-set.md`).
 - [ ] **The Hexagon TLB without a page walker**: software TLB miss handling, how HVM
   turns it into "the guest owns the page tables", and what it costs.
 - [ ] **Reading Hexagon encodings by hand**: parse bits, duplexes, `immext` constant
